@@ -1,0 +1,22 @@
+const path=require('path'),fs=require('fs'),assert=require('assert/strict');
+const {_electron:electron}=require('C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1119-907-0_26.1119.907.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright');
+(async()=>{
+const profile=path.resolve(__dirname,'../验证/desktop-test-profile');
+const env={...process.env,NIGHT_SHIFT_TEST_PROFILE:profile};delete env.ELECTRON_RUN_AS_NODE;
+const exe=process.argv[2]||path.join(__dirname,'node_modules/electron/dist/electron.exe');
+const args=process.argv[2]?[]:[__dirname];
+let app=await electron.launch({executablePath:exe,args,env,timeout:60000});let page=await app.firstWindow();let errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.locator('#btn-story-start').click();await page.getByRole('button',{name:'收好线索，开门营业'}).click();
+await page.keyboard.press('p');await page.locator('#btn-open-save').click();await page.locator('#save-slots-list button').filter({hasText:'保存'}).nth(1).click();
+const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('night_shift_store_saves_v2'))[1]);assert(before.full.story);assert.equal(before.full.day,1);
+await page.screenshot({path:path.resolve(__dirname,'../验证/08-桌面存档.png')});await app.close();
+app=await electron.launch({executablePath:exe,args,env,timeout:60000});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));
+await page.locator('#btn-open-load').click();await page.locator('#save-slots-list button').filter({hasText:'读取'}).nth(1).click();
+await page.waitForFunction(()=>document.getElementById('start-overlay').classList.contains('hidden'));
+assert.equal(await page.locator('#story-chapter').textContent(),'第 1/7 天 · 一张不该存在的小票');
+assert.equal(await page.url(),'nightshift://game/index.html');
+const secured=await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];const p=w.webContents.getLastWebPreferences();return {nodeIntegration:p.nodeIntegration,contextIsolation:p.contextIsolation,sandbox:p.sandbox};});
+assert.deepEqual(secured,{nodeIntegration:false,contextIsolation:true,sandbox:true});assert.deepEqual(errors,[]);
+await page.screenshot({path:path.resolve(__dirname,'../验证/09-桌面重开.png')});await app.close();
+const report={executable:exe,relaunchSave:true,stableOrigin:true,security:secured,errors};fs.writeFileSync(path.resolve(__dirname,'../验证/桌面验证.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+})().catch(e=>{console.error(e);process.exit(1)});

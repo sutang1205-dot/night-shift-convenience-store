@@ -1,0 +1,11 @@
+node_modules/
+dist/
+artifacts/
+*.exe
+*.zip
+*.7z
+*.log
+.env*
+!.env.example
+验证/
+发行版/

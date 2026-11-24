@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>夜班便利店 — Night Shift Convenience Store</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #16131c;
+      color: #f4ecd8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #16131c;
+    }
+    #hud {
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #231e2c;
+      border-bottom: 3px solid #d4c4a8;
+      box-shadow: inset 0 -2px 0 #463c57;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+      font-size: 12.5px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 0;
+      background: #181420;
+      border: 2px solid #5c506e;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.day-mode { border-color: #c88d4b; color: #f5dfb4; background: #332415; }
+    .pill.night-mode { border-color: #6b8cae; color: #d5e4f2; background: #192438; }
+    .pill.cash { color: #a8d5a2; border-color: #4f7d4b; }
+    .pill.rent { color: #e6a09a; border-color: #9e4b45; }
+    .pill.loot { color: #e0a3be; border-color: #9c4d72; }
+    .hud-btn {
+      background: #30293d;
+      color: #f4ecd8;
+      border: 2px solid #a899b8;
+      border-radius: 0;
+      box-shadow: inset 0 -2px 0 #181420;
+      padding: 4px 9px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hud-btn:hover { background: #433a54; border-color: #f4ecd8; }
+    .hud-btn:active { transform: translateY(1px); box-shadow: none; }
+    .hud-btn.shift-btn {
+      background: #3b5878;
+      border-color: #a7c2de;
+      color: #fff;
+    }
+    .hud-btn.shift-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 8px;
+    }
+    canvas {
+      display: block;
+      border-radius: 0;
+      border: 3px solid #d4c4a8;
+      box-shadow: 0 0 0 3px #100d14, 0 16px 40px rgba(0, 0, 0, 0.75);
+      background: #181622;
+      touch-action: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Touch Controls */
+    #touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 1024px;
+      padding: 6px 14px 10px;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 12;
+      touch-action: none;
+    }
+    @media (pointer: coarse), (max-width: 820px) {
+      #touch-controls { display: flex; }
+      #hud { font-size: 11.5px; padding: 5px 8px; }
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 40px);
+      gap: 3px;
+    }
+    .dpad-btn {
+      background: #1e293b;
+      border: 2px solid #94a3b8;
+      border-radius: 0;
+      color: #f1f5f9;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .dpad-btn.active { background: #2563eb; border-color: #f8fafc; }
+    .dpad-empty { visibility: hidden; }
+    .action-pad { display: flex; gap: 8px; align-items: center; }
+    .touch-act {
+      width: 68px;
+      height: 68px;
+      border-radius: 0;
+      border: 2px solid #f8fafc;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.4);
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.2;
+      touch-action: none;
+    }
+    .touch-act.interact { background: #b56c38; }
+    .touch-act.interact.active { transform: translateY(2px); box-shadow: none; }
+    .touch-act.shift { background: #1d4ed8; width: 60px; height: 60px; font-size: 11px; }
+    .touch-act.shift:disabled { opacity: 0.4; }
+
+    /* Classic RPG Maker Window Overlays */
+    .hidden { display: none !important; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 8, 18, 0.78);
+      z-index: 30;
+      padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background: #231e2c;
+      border: 3px solid #e6dac3;
+      box-shadow: 0 0 0 3px #100d14, inset 0 0 0 2px #5c506e;
+      border-radius: 0;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+    }
+    .split-banner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 3px solid #5c506e;
+    }
+    .split-day {
+      background: #3b2a1c;
+      padding: 12px 14px;
+      color: #f4ecd8;
+      border-right: 2px solid #6b4e35;
+    }
+    .split-night {
+      background: #1a2236;
+      padding: 12px 14px;
+      color: #d5e1f0;
+    }
+    .modal-body { padding: 18px 20px 20px; }
+    .modal-title { font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-bottom: 4px; color: #e8c77b; }
+    .modal-sub { font-size: 12px; color: #b5abc4; margin-bottom: 12px; }
+    .rule-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .rule-box {
+      background: #181420;
+      border: 2px solid #4d425e;
+      padding: 10px;
+    }
+    .rule-box h4 { font-size: 12.5px; margin-bottom: 4px; }
+    .rule-box.day h4 { color: #deb368; }
+    .rule-box.night h4 { color: #8ab0d4; }
+    .keys-line {
+      font-size: 11.5px;
+      color: #d6cebf;
+      background: #181420;
+      border: 2px solid #4d425e;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+    }
+    .primary-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: 2px solid #f0dfb4;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff9eb;
+      background: #9c5b2d;
+      cursor: pointer;
+    }
+    .primary-btn:hover { background: #b56c38; }
+    .primary-btn:active { transform: translateY(2px); box-shadow: none; }
+    .secondary-btn {
+      width: 100%;
+      padding: 9px 14px;
+      margin-top: 8px;
+      border: 2px solid #64748b;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: #1e293b;
+      cursor: pointer;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px dashed #334155;
+      font-size: 13px;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .best-badge {
+      font-size: 12px;
+      color: #e8c77b;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      #hud {display:grid;grid-template-columns:auto auto 1fr;gap:3px 6px;padding:4px 6px;font-size:10px;}
+      #hud .hud-group {display:contents;}
+      #hud .hud-group > span:not([id]) {display:none;}
+      #hud .pill {padding:2px!important;}
+      #timer-pill {grid-column:1;grid-row:1;}
+      #cash-pill {grid-column:2;grid-row:1;}
+      #rent-pill {grid-column:3;grid-row:1;justify-self:end;}
+      #phase-pill {grid-column:1 / 3;grid-row:2;font-size:9px;}
+      #hud .hud-group:last-child {display:flex;grid-column:3;grid-row:2;flex-wrap:nowrap;justify-content:flex-end;gap:3px;}
+      #hud .hud-btn {font-size:9px;padding:3px 4px;min-height:25px;}
+      #hud #btn-decoy, #hud #loot-pill {display:none;}
+      #btn-shift {font-size:0!important;} #btn-shift::after {content:'打烊';font-size:9px;}
+    }
+</style>
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <div class="hud-group" style="background:#181420;border:2px solid #5c506e;padding:2px 8px;gap:10px;">
+        <span id="phase-pill" class="pill day-mode" style="border:none;padding:2px 4px;">☀️ 第 1 天 · 白天</span>
+        <span style="color:#5c506e;">|</span>
+        <span id="timer-pill" class="pill" style="border:none;padding:2px 2px;background:transparent;">⏱ 45s</span>
+        <span style="color:#5c506e;">|</span>
+        <span id="cash-pill" class="pill cash" style="border:none;padding:2px 2px;background:transparent;">💰 ¥60</span>
+        <span style="color:#5c506e;">|</span>
+        <span id="rent-pill" class="pill rent" style="border:none;padding:2px 2px;background:transparent;">🏠 房租 ¥55</span>
+        <span id="loot-pill" class="pill loot hidden" style="border:none;padding:2px 4px;background:transparent;">💎 赃物 ¥0</span>
+      </div>
+      <div class="hud-group">
+        <button id="btn-decoy" class="hud-btn hidden" title="按下 Space 扔硬币引开保安">🪙 Space 诱饵 (2)</button>
+        <button id="btn-shift" class="hud-btn shift-btn" title="按下 Shift 打烊入夜">Shift 打烊入夜</button>
+        <button id="btn-bgm" class="hud-btn" title="开启/关闭背景音乐">🎵 BGM</button>
+        <button id="btn-mute" class="hud-btn" title="静音/开启全部声音">🔊 音效</button>
+        <button id="btn-pause" class="hud-btn" title="暂停 (Esc / P)">⏸ 暂停</button>
+      </div>
+    </header>
+
+    <div id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Start Overlay -->
+      <div id="start-overlay" class="overlay">
+        <div class="modal-card" style="max-width:420px;">
+          <div class="split-banner">
+            <div class="split-day">
+              <div style="font-size:11px;opacity:.85;">DAY · 店员</div>
+              <div style="font-size:13px;font-weight:700;margin-top:2px;">进货 · 补货 · 扩建</div>
+            </div>
+            <div class="split-night">
+              <div style="font-size:11px;opacity:.85;">NIGHT · 怪盗</div>
+              <div style="font-size:13px;font-weight:700;margin-top:2px;">撬柜 · 断电 · 撤离</div>
+            </div>
+          </div>
+          <div class="modal-body" style="text-align:center;">
+            <div class="modal-title" style="font-size:26px;margin-bottom:6px;">夜班便利店</div>
+            <div class="modal-sub" style="margin-bottom:10px;">白天开店挣辛苦钱 · 按 Shift 入夜当怪盗</div>
+            <div id="best-record-start" class="best-badge"></div>
+            <div id="help-panel" class="hidden" style="text-align:left;font-size:11.5px;line-height:1.55;background:#181420;border:2px solid #4d425e;padding:10px;margin-bottom:12px;">
+              <div><b style="color:#deb368;">白天：</b>WASD 移动，<b>E</b> 进货(¥5)/补货/结账/扩建虚线货架，找<b>黑衣人</b>销赃。按 <b>Shift</b> 提前打烊换更多夜晚时间。</div>
+              <div style="margin-top:4px;"><b style="color:#8ab0d4;">夜晚：</b>按住 <b>E</b> 撬柜/保险箱，<b>Space</b> 扔硬币引开保安，上方<b>电箱</b>按 <b>E</b> 断电，从右下<b>后门</b>撤离。</div>
+            </div>
+            <button id="btn-start" class="primary-btn">开门营业（第 1 天）</button>
+            <button id="btn-open-load" class="secondary-btn">💾 读取存档（3 个档位）</button>
+            <button id="btn-toggle-help" class="secondary-btn">📖 玩法与按键说明</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay hidden">
+        <div class="modal-card" style="max-width:360px;">
+          <div class="modal-body" style="text-align:center;">
+            <div class="modal-title">游戏暂停</div>
+            <div class="modal-sub">卷帘门拉到一半，喘口气</div>
+            <button id="btn-resume" class="primary-btn">继续营业</button>
+            <button id="btn-open-save" class="secondary-btn">💾 保存 / 读取存档</button>
+            <button id="btn-restart-pause" class="secondary-btn">重新开局</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RPG Save / Load Overlay -->
+      <div id="save-overlay" class="overlay hidden">
+        <div class="modal-card" style="max-width:460px;">
+          <div class="modal-body">
+            <div id="save-modal-title" class="modal-title" style="font-size:18px;">💾 存档管理（每日清晨自动存档）</div>
+            <div class="modal-sub">共 3 个独立存档位，支持随时保存、读档与导出备份</div>
+            <div id="save-slots-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+            <button id="btn-close-save" class="secondary-btn">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary / Game Over Overlay -->
+      <div id="end-overlay" class="overlay hidden">
+        <div class="modal-card" style="max-width:420px;">
+          <div class="modal-body">
+            <div id="end-title" class="modal-title">店铺倒闭</div>
+            <div id="end-sub" class="modal-sub">清晨房租扣款失败，便利店关门大吉。</div>
+            <div style="margin:14px 0;background:rgba(30,41,59,0.7);border-radius:10px;padding:10px 14px;">
+              <div class="stat-row"><span>坚持天数</span><strong id="stat-days">0 天</strong></div>
+              <div class="stat-row"><span>累计总收入</span><strong id="stat-earned">¥0</strong></div>
+              <div class="stat-row"><span>历史最佳</span><strong id="stat-best">0 天 / ¥0</strong></div>
+            </div>
+            <button id="btn-restart-end" class="primary-btn">再来一局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touch-controls">
+      <div class="dpad">
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="up">▲</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="left">◀</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="right">▶</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="down">▼</button>
+        <div class="dpad-empty"></div>
+      </div>
+      <div class="action-pad">
+        <button id="touch-decoy" class="touch-act shift" style="background:linear-gradient(145deg,#9333ea,#6b21a8);display:none;">诱饵<br>2</button>
+        <button id="touch-shift" class="touch-act shift">打烊<br>入夜</button>
+        <button id="touch-interact" class="touch-act interact">互动<br>长按撬锁</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ---------- Constants & Map ----------
+      const WORLD_W = 960;
+      const WORLD_H = 540;
+      const STORAGE_KEY = 'night_shift_store_best_v1';
+      const SAVE_SLOTS_KEY = 'night_shift_store_saves_v1';
+
+      const TREASURES = [
+        { id: 'watch', name: '星尘怀表', value: 35, pickTime: 1.5, x: 675, y: 120, w: 64, h: 40, kind: 'cabinet' },
+        { id: 'gem',   name: '月光宝石', value: 55, pickTime: 2.3, x: 675, y: 315, w: 64, h: 40, kind: 'cabinet' },
+        { id: 'core',  name: '镇店之宝·星核', value: 90, pickTime: 3.4, x: 845, y: 78, w: 68, h: 52, kind: 'safe' }
+      ];
+
+      // Obstacles (block movement & night flashlight rays)
+      const OBSTACLES = [
+        // Outer walls (top, bottom, left, right)
+        { x: 0, y: 0, w: WORLD_W, h: 24, type: 'wall' },
+        { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24, type: 'wall' },
+        { x: 0, y: 0, w: 24, h: WORLD_H, type: 'wall' },
+        { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H, type: 'wall' },
+        // Warehouse divider wall with doorway
+        { x: 220, y: 24, w: 18, h: 105, type: 'wall' },
+        // 3 Store Shelves (also cover at night!)
+        { x: 300, y: 145, w: 145, h: 44, type: 'shelf', shelfIdx: 0 },
+        { x: 300, y: 265, w: 145, h: 44, type: 'shelf', shelfIdx: 1 },
+        { x: 515, y: 195, w: 46, h: 155, type: 'shelf', shelfIdx: 2 },
+        // Checkout Counter
+        { x: 110, y: 355, w: 150, h: 46, type: 'counter' },
+        // Expandable Shelves (solid once unlocked)
+        { x: 300, y: 385, w: 145, h: 44, type: 'shelf', shelfIdx: 3 },
+        { x: 515, y: 75, w: 46, h: 92, type: 'shelf', shelfIdx: 4 },
+        // Display Cabinets & Safe (solid)
+        { x: 675, y: 120, w: 64, h: 40, type: 'cabinet' },
+        { x: 675, y: 315, w: 64, h: 40, type: 'cabinet' },
+        { x: 845, y: 78, w: 68, h: 52, type: 'safe' }
+      ];
+
+      const CUSTOMER_LINES = [
+        '刚下夜班，来瓶冰可乐！',
+        '听说昨晚当铺又收了好货…',
+        '老板，这店里能加点热食吗？',
+        '这精品柜的怀表真亮眼',
+        '赶时间，麻烦快点结账~',
+        '你们店晚上还营业吗？',
+        '帮我拿包辣条和气泡水',
+        '最近街角保安巡逻挺勤啊',
+        '这便利店麻雀虽小五脏俱全'
+      ];
+
+      const ZONES = {
+        warehouse: { x: 48, y: 48, w: 140, h: 105 },
+        counterInteract: { x: 110, y: 310, w: 150, h: 55 },
+        frontDoor: { x: 60, y: 492 },
+        backDoor: { x: 855, y: 445, w: 72, h: 62 },
+        breaker: { x: 370, y: 24, w: 46, h: 20 }
+      };
+
+      const PATROL_ROUTE_1 = [
+        { x: 615, y: 95 },
+        { x: 785, y: 95 },
+        { x: 785, y: 410 },
+        { x: 615, y: 410 }
+      ];
+      const PATROL_ROUTE_2 = [
+        { x: 475, y: 110 },
+        { x: 475, y: 425 },
+        { x: 625, y: 425 },
+        { x: 625, y: 110 }
+      ];
+
+      // ---------- WebAudio Synthesizer & Chiptune BGM ----------
+      const Sound = (() => {
+        let ctx = null;
+        let muted = false;
+        let bgmEnabled = true;
+        let bgmMode = 'none'; // none | day | night
+        let bgmStep = 0;
+        let bgmTimer = null;
+        let lastHeartbeat = 0;
+        let lastTick = 0;
+
+        // Cozy C-major RPG shop melody (frequencies in Hz, 0 = rest)
+        const DAY_LEAD = [
+          523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
+          440.00, 0, 523.25, 659.25, 587.33, 0, 0, 0,
+          523.25, 0, 659.25, 783.99, 880.00, 0, 783.99, 659.25,
+          587.33, 659.25, 523.25, 0, 523.25, 0, 0, 0
+        ];
+        const DAY_BASS = [
+          130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+          110.00, 0, 164.81, 0, 146.83, 0, 196.00, 0,
+          130.81, 0, 196.00, 0, 174.61, 0, 130.81, 0,
+          196.00, 0, 146.83, 0, 130.81, 0, 196.00, 0
+        ];
+
+        // Sneaky A-minor stealth heist groove
+        const NIGHT_LEAD = [
+          440.00, 0, 0, 523.25, 493.88, 0, 440.00, 0,
+          392.00, 0, 440.00, 0, 329.63, 0, 0, 0,
+          440.00, 0, 523.25, 0, 587.33, 0, 523.25, 493.88,
+          440.00, 392.00, 329.63, 0, 293.66, 0, 329.63, 0
+        ];
+        const NIGHT_BASS = [
+          110.00, 110.00, 0, 110.00, 130.81, 0, 123.47, 0,
+          98.00, 98.00, 0, 98.00, 82.41, 0, 98.00, 0,
+          110.00, 110.00, 0, 110.00, 146.83, 0, 130.81, 0,
+          110.00, 0, 98.00, 0, 82.41, 0, 82.41, 0
+        ];
+
+        function ensure() {
+          if (muted) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+          }
+          if (ctx.state === 'suspended') ctx.resume();
+          return ctx;
+        }
+
+        function tone(freq, dur, type = 'sine', gainVal = 0.12, delay = 0) {
+          const c = ensure();
+          if (!c || freq <= 0) return;
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(g);
+          g.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        function stepBgm() {
+          if (muted || !bgmEnabled || bgmMode === 'none') return;
+          if (!state || state.mode === 'paused' || state.mode === 'start' || state.mode === 'gameover') return;
+          const lead = bgmMode === 'night' ? NIGHT_LEAD : DAY_LEAD;
+          const bass = bgmMode === 'night' ? NIGHT_BASS : DAY_BASS;
+          const idx = bgmStep % lead.length;
+          if (lead[idx] > 0) {
+            tone(lead[idx], bgmMode === 'night' ? 0.14 : 0.18, bgmMode === 'night' ? 'square' : 'triangle', bgmMode === 'night' ? 0.032 : 0.045, 0);
+          }
+          if (bass[idx] > 0) {
+            tone(bass[idx], 0.18, 'triangle', bgmMode === 'night' ? 0.055 : 0.045, 0);
+          }
+          bgmStep = (bgmStep + 1) % lead.length;
+        }
+
+        function startBgmLoop() {
+          if (bgmTimer) clearInterval(bgmTimer);
+          bgmTimer = setInterval(stepBgm, 195);
+        }
+
+        return {
+          unlock: () => { ensure(); startBgmLoop(); },
+          setBgmMode: (mode) => {
+            if (bgmMode !== mode) { bgmMode = mode; bgmStep = 0; }
+          },
+          isBgmEnabled: () => bgmEnabled,
+          toggleBgm: () => { bgmEnabled = !bgmEnabled; return bgmEnabled; },
+          isMuted: () => muted,
+          toggleMute: () => { muted = !muted; return muted; },
+          ding: () => {
+            tone(1318.5, 0.11, 'triangle', 0.14, 0);
+            tone(1760, 0.22, 'sine', 0.14, 0.08);
+          },
+          crate: () => {
+            tone(180, 0.09, 'square', 0.07, 0);
+            tone(240, 0.09, 'triangle', 0.08, 0.04);
+          },
+          restock: () => {
+            tone(330, 0.07, 'triangle', 0.09, 0);
+            tone(440, 0.09, 'triangle', 0.09, 0.05);
+          },
+          shutter: () => {
+            tone(120, 0.25, 'sawtooth', 0.08, 0);
+            tone(82, 0.35, 'triangle', 0.11, 0.12);
+          },
+          pickTick: (nowMs) => {
+            if (nowMs - lastTick < 180) return;
+            lastTick = nowMs;
+            tone(920, 0.03, 'square', 0.04, 0);
+          },
+          unlockLoot: () => {
+            tone(587.3, 0.09, 'triangle', 0.12, 0);
+            tone(880, 0.12, 'triangle', 0.12, 0.08);
+            tone(1174.6, 0.2, 'sine', 0.14, 0.16);
+          },
+          heartbeat: (nowMs, suspicion) => {
+            const interval = Math.max(240, 720 - suspicion * 4.5);
+            if (nowMs - lastHeartbeat < interval) return;
+            lastHeartbeat = nowMs;
+            tone(62, 0.11, 'sine', 0.12 + suspicion * 0.001, 0);
+          },
+          caught: () => {
+            tone(220, 0.18, 'sawtooth', 0.14, 0);
+            tone(155, 0.35, 'sawtooth', 0.16, 0.14);
+          },
+          pawn: () => {
+            tone(523.25, 0.1, 'triangle', 0.12, 0);
+            tone(659.25, 0.1, 'triangle', 0.12, 0.09);
+            tone(783.99, 0.12, 'triangle', 0.12, 0.18);
+            tone(1046.5, 0.26, 'sine', 0.15, 0.27);
+          },
+          coin: () => {
+            tone(1568, 0.06, 'sine', 0.12, 0);
+            tone(2093, 0.14, 'sine', 0.1, 0.05);
+          },
+          powerDown: () => {
+            tone(240, 0.18, 'sawtooth', 0.1, 0);
+            tone(110, 0.32, 'triangle', 0.12, 0.1);
+          },
+          error: () => {
+            tone(165, 0.14, 'square', 0.08, 0);
+          }
+        };
+      })();
+
+      // ---------- DOM Elements ----------
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrap = document.getElementById('canvas-wrap');
+
+      const phasePill = document.getElementById('phase-pill');
+      const timerPill = document.getElementById('timer-pill');
+      const cashPill = document.getElementById('cash-pill');
+      const rentPill = document.getElementById('rent-pill');
+      const lootPill = document.getElementById('loot-pill');
+
+      const btnBgm = document.getElementById('btn-bgm');
+      const btnDecoy = document.getElementById('btn-decoy');
+      const btnShift = document.getElementById('btn-shift');
+      const btnMute = document.getElementById('btn-mute');
+      const btnPause = document.getElementById('btn-pause');
+
+      const startOverlay = document.getElementById('start-overlay');
+      const pauseOverlay = document.getElementById('pause-overlay');
+      const endOverlay = document.getElementById('end-overlay');
+      const bestRecordStart = document.getElementById('best-record-start');
+
+      const touchDecoy = document.getElementById('touch-decoy');
+      const touchShift = document.getElementById('touch-shift');
+      const touchInteract = document.getElementById('touch-interact');
+
+      // ---------- Storage ----------
+      function loadBest() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { days: 0, earned: 0 };
+      }
+      function saveBest(days, earned) {
+        const cur = loadBest();
+        const next = {
+          days: Math.max(cur.days || 0, days),
+          earned: Math.max(cur.earned || 0, earned)
+        };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (e) {}
+        return next;
+      }
+
+      function refreshBestBanner() {
+        const b = loadBest();
+        bestRecordStart.textContent = b.days > 0
+          ? `🏆 历史最佳：坚持 ${b.days} 天 · 累计收入 ¥${b.earned}`
+          : '首次营业：祝你撑过第 5 天！';
+      }
+      refreshBestBanner();
+
+      function loadAllSaves() {
+        try {
+          const raw = localStorage.getItem(SAVE_SLOTS_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return [null, null, null];
+      }
+      function writeAllSaves(slots) {
+        try { localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(slots)); } catch (e) {}
+      }
+      function buildSaveSnapshot() {
+        const d = new Date();
+        const ts = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return {
+          ts,
+          day: state.day,
+          cash: state.cash,
+          totalEarned: state.totalEarned,
+          shelves: state.shelves.map(sh => ({ stock: sh.stock, unlocked: sh.unlocked })),
+          stash: state.stash.slice(),
+          safeBonus: state.safeBonus
+        };
+      }
+      function saveToSlot(idx, silent = false) {
+        if (!state || state.mode === 'start' || state.mode === 'gameover') return;
+        const slots = loadAllSaves();
+        slots[idx] = buildSaveSnapshot();
+        writeAllSaves(slots);
+        if (!silent) {
+          Sound.ding();
+          renderSaveSlots();
+        }
+      }
+      function loadFromSlot(idx) {
+        const slots = loadAllSaves();
+        const snap = slots[idx];
+        if (!snap) return;
+        Sound.unlock();
+        Sound.unlockLoot();
+        state = createInitialState();
+        state.day = snap.day;
+        state.cash = snap.cash;
+        state.totalEarned = snap.totalEarned || 0;
+        state.safeBonus = snap.safeBonus || 0;
+        state.stash = (snap.stash || []).slice();
+        if (snap.shelves) {
+          snap.shelves.forEach((sv, i) => {
+            if (state.shelves[i]) {
+              state.shelves[i].stock = sv.stock;
+              state.shelves[i].unlocked = !!sv.unlocked;
+            }
+          });
+        }
+        state.mode = 'day';
+        state.dayTimer = 45;
+        Sound.setBgmMode('day');
+        if (state.stash.length > 0) {
+          state.fence = {
+            x: ZONES.frontDoor.x, y: ZONES.frontDoor.y,
+            tx: 790, ty: 385, state: 'entering', angle: -Math.PI / 2, walkPhase: 0,
+            bubble: '🕶️ 带了货？过来交易'
+          };
+        }
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        document.getElementById('save-overlay').classList.add('hidden');
+        showBanner(`💾 已读取存档 ${idx + 1}`, `第 ${state.day} 天 · 现金 ¥${state.cash}`, '#e8c77b', 2.0);
+        saveToSlot(0, true);
+        updateHUD();
+      }
+      function renderSaveSlots() {
+        const list = document.getElementById('save-slots-list');
+        const slots = loadAllSaves();
+        const canSaveNow = state && state.mode !== 'start' && state.mode !== 'gameover';
+        list.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const sdata = slots[i];
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#181420;border:2px solid #4d425e;';
+          const info = document.createElement('div');
+          info.style.cssText = 'font-size:12px;line-height:1.4;';
+          if (sdata) {
+            const label = i === 0 ? '档位 1 (含自动存档)' : `档位 ${i + 1}`;
+            info.innerHTML = `<strong style="color:#e8c77b;">${label}</strong><br><span style="color:#d6cebf;">第 ${sdata.day} 天 · 现金 ¥${sdata.cash} · ${sdata.ts}</span>`;
+          } else {
+            info.innerHTML = `<strong style="color:#b5abc4;">档位 ${i + 1}</strong><br><span style="color:#786c8a;">[ 空存档 ]</span>`;
+          }
+          const btns = document.createElement('div');
+          btns.style.cssText = 'display:flex;gap:6px;';
+          if (canSaveNow) {
+            const bSave = document.createElement('button');
+            bSave.className = 'hud-btn';
+            bSave.textContent = '保存';
+            bSave.addEventListener('click', () => saveToSlot(i, false));
+            btns.appendChild(bSave);
+          }
+          if (sdata) {
+            const bLoad = document.createElement('button');
+            bLoad.className = 'hud-btn shift-btn';
+            bLoad.textContent = '读取';
+            bLoad.addEventListener('click', () => loadFromSlot(i));
+            btns.appendChild(bLoad);
+          }
+          row.appendChild(info);
+          row.appendChild(btns);
+          list.appendChild(row);
+        }
+      }
+
+      // ---------- Game State ----------
+      const keys = {};
+      const touchDir = { up: false, down: false, left: false, right: false };
+      let interactPressed = false;
+      let interactJustPressed = false;
+
+      let state = null;
+      let scale = 1;
+      let lastTime = 0;
+
+      function createInitialState() {
+        return {
+          mode: 'start', // start | day | shutter | night | banner | paused | gameover
+          prevMode: 'day',
+          day: 1,
+          cash: 60,
+          totalEarned: 0,
+          dayTimer: 45,
+          nightTimer: 50,
+          shutterProgress: 0,
+          bannerTimer: 0,
+          bannerTitle: '',
+          bannerSub: '',
+          bannerColor: '#fbbf24',
+          player: {
+            x: 190, y: 270, r: 15, speed: 215,
+            angle: 0, walkPhase: 0,
+            carryingCrate: false,
+            pickingTarget: null,
+            pickProgress: 0
+          },
+          shelves: [
+            { stock: 4, max: 5, x: 300, y: 145, w: 145, h: 44, name: '零食架', unlocked: true, unlockCost: 0, minP: 8, maxP: 15 },
+            { stock: 4, max: 5, x: 300, y: 265, w: 145, h: 44, name: '饮料架', unlocked: true, unlockCost: 0, minP: 8, maxP: 15 },
+            { stock: 3, max: 5, x: 515, y: 195, w: 46, h: 155, name: '日用品架', unlocked: true, unlockCost: 0, minP: 9, maxP: 16 },
+            { stock: 0, max: 5, x: 300, y: 385, w: 145, h: 44, name: '热食关东煮', unlocked: false, unlockCost: 45, minP: 14, maxP: 21 },
+            { stock: 0, max: 5, x: 515, y: 75, w: 46, h: 92, name: '杂志文创', unlocked: false, unlockCost: 65, minP: 16, maxP: 24 }
+          ],
+          customers: [],
+          spawnTimer: 1.5,
+          treasures: TREASURES.map(t => ({ ...t, looted: false })),
+          lootBag: [],
+          stash: [],
+          fence: null,
+          guards: [],
+          cameras: [],
+          ripples: [],
+          safeBonus: 0,
+          decoysLeft: 2,
+          decoyCooldown: 0,
+          breakerUsed: false,
+          blackoutTimer: 0,
+          alarmActive: false,
+          suspicion: 0,
+          floats: []
+        };
+      }
+
+      function nextRentFor(dayNum) {
+        return 40 + (dayNum - 1) * 15;
+      }
+
+      function addFloat(x, y, text, color = '#fde047') {
+        state.floats.push({ x, y, text, color, life: 1.35, maxLife: 1.35 });
+      }
+
+      function showBanner(title, sub, color, duration = 2.0) {
+        state.bannerTitle = title;
+        state.bannerSub = sub;
+        state.bannerColor = color;
+        state.bannerTimer = duration;
+      }
+
+      function startDay(dayNum) {
+        const rent = nextRentFor(dayNum);
+        if (state.cash < rent) {
+          triggerGameOver();
+          return;
+        }
+        state.cash -= rent;
+        state.day = dayNum;
+        state.mode = 'day';
+        Sound.setBgmMode('day');
+        state.dayTimer = 45;
+        state.customers = [];
+        state.spawnTimer = 1.2;
+        state.player.pickingTarget = null;
+        state.player.pickProgress = 0;
+        state.suspicion = 0;
+        state.lootBag = [];
+        state.safeBonus = 0;
+        state.alarmActive = false;
+        state.blackoutTimer = 0;
+        state.ripples = [];
+        if (state.stash.length > 0) {
+          state.fence = {
+            x: ZONES.frontDoor.x, y: ZONES.frontDoor.y,
+            tx: 790, ty: 385,
+            state: 'entering', // entering | waiting | leaving
+            angle: -Math.PI / 2, walkPhase: 0,
+            bubble: '🕶️ 带了货？过来交易'
+          };
+        } else {
+          state.fence = null;
+        }
+        const stashNote = state.stash.length > 0 ? ' · 黑衣人今日会来收货！' : '';
+        showBanner(
+          `☀️ 第 ${dayNum} 天清晨`,
+          `已自动扣除房租 ¥${rent}（剩余 ¥${state.cash}）${stashNote}`,
+          '#fbbf24',
+          2.4
+        );
+        updateHUD();
+      }
+
+      function beginShutterTransition() {
+        if (state.mode !== 'day') return;
+        Sound.shutter();
+        state.mode = 'shutter';
+        state.shutterProgress = 0;
+        state.player.carryingCrate = false;
+        state.customers = [];
+        updateHUD();
+      }
+
+      function enterNight() {
+        state.mode = 'night';
+        Sound.setBgmMode('night');
+        state.nightTimer = Math.max(26, Math.round(28 + state.dayTimer * 0.65));
+        state.suspicion = 0;
+        state.lootBag = [];
+        state.decoysLeft = 2;
+        state.decoyCooldown = 0;
+        state.breakerUsed = false;
+        state.blackoutTimer = 0;
+        state.alarmActive = false;
+        state.ripples = [];
+        state.player.pickingTarget = null;
+        state.player.pickProgress = 0;
+        state.treasures = TREASURES.map(t => ({
+          ...t,
+          value: t.id === 'core' ? t.value + state.safeBonus : t.value,
+          looted: false
+        }));
+        state.cameras = state.day >= 2 ? [{
+          x: 928, y: 225, baseAngle: Math.PI, sweep: 0.75, speed: 0.9, range: 235, fov: 0.42, phase: 0
+        }] : [];
+
+        // Setup guards based on day difficulty curve
+        const speedBase = state.day <= 2 ? 95 : state.day <= 4 ? 122 : 132;
+        state.guards = [
+          {
+            x: PATROL_ROUTE_1[0].x, y: PATROL_ROUTE_1[0].y, r: 16,
+            route: PATROL_ROUTE_1, wp: 1, speed: speedBase, angle: 0,
+            fov: Math.PI / 3.2, range: 215, walkPhase: 0
+          }
+        ];
+        if (state.day >= 5) {
+          state.guards.push({
+            x: PATROL_ROUTE_2[0].x, y: PATROL_ROUTE_2[0].y, r: 16,
+            route: PATROL_ROUTE_2, wp: 1, speed: 120, angle: Math.PI / 2,
+            fov: Math.PI / 3.4, range: 200, walkPhase: 1.5
+          });
+        }
+        showBanner('🌙 卷帘门已落下', `夜晚窗口 ${state.nightTimer}s · 按 Space 可扔硬币引开保安`, '#60a5fa', 2.4);
+        updateHUD();
+      }
+
+      function finishNightEscape() {
+        const lootSum = state.lootBag.reduce((s, item) => s + item.value, 0);
+        if (lootSum > 0) {
+          Sound.unlockLoot();
+          state.stash.push(...state.lootBag);
+          state.lootBag = [];
+          addFloat(state.player.x, state.player.y - 24, `赃物入暗仓 (¥${lootSum})`, '#f9a8d4');
+        } else {
+          Sound.restock();
+        }
+        startDay(state.day + 1);
+      }
+
+      function triggerCaught(reason = '被保安抓个正着！') {
+        Sound.caught();
+        const fine = 15;
+        state.cash = Math.max(0, state.cash - fine);
+        state.lootBag = [];
+        addFloat(state.player.x, state.player.y - 24, `${reason} 赃物没收 -¥${fine}`, '#f87171');
+        startDay(state.day + 1);
+      }
+
+      function triggerGameOver() {
+        state.mode = 'gameover';
+        const daysSurvived = Math.max(0, state.day - 1);
+        const best = saveBest(daysSurvived, state.totalEarned);
+        document.getElementById('end-title').textContent = '店铺倒闭';
+        document.getElementById('end-sub').textContent =
+          `第 ${state.day} 天清晨房租 ¥${nextRentFor(state.day)}，钱包仅剩 ¥${state.cash}，无法继续营业。`;
+        document.getElementById('stat-days').textContent = `${daysSurvived} 天`;
+        document.getElementById('stat-earned').textContent = `¥${state.totalEarned}`;
+        document.getElementById('stat-best').textContent = `${best.days} 天 / ¥${best.earned}`;
+        endOverlay.classList.remove('hidden');
+        updateHUD();
+      }
+
+      function updateHUD() {
+        if (!state) return;
+        const isNight = state.mode === 'night' || state.mode === 'shutter';
+        phasePill.textContent = isNight ? `🌙 第 ${state.day} 天 · 夜晚` : `☀️ 第 ${state.day} 天 · 白天`;
+        phasePill.className = `pill ${isNight ? 'night-mode' : 'day-mode'}`;
+
+        const t = isNight ? Math.ceil(state.nightTimer) : Math.ceil(state.dayTimer);
+        timerPill.textContent = `⏱ ${Math.max(0, t)}s`;
+        cashPill.textContent = `💰 ¥${state.cash}`;
+        rentPill.textContent = `🏠 明晨房租 ¥${nextRentFor(state.day + 1)}`;
+
+        const lootVal = state.lootBag.reduce((s, i) => s + i.value, 0);
+        const stashVal = state.stash.reduce((s, i) => s + i.value, 0);
+        if (isNight) {
+          lootPill.classList.remove('hidden');
+          lootPill.textContent = `💎 身上赃物 ¥${lootVal}`;
+        } else if (stashVal > 0) {
+          lootPill.classList.remove('hidden');
+          lootPill.textContent = `🕶️ 待销赃 ¥${stashVal}`;
+        } else {
+          lootPill.classList.add('hidden');
+        }
+
+        const canShift = state.mode === 'day';
+        btnShift.disabled = !canShift;
+        touchShift.disabled = !canShift;
+        if (state.mode === 'night') {
+          btnDecoy.classList.remove('hidden');
+          btnDecoy.textContent = `🪙 Space 诱饵 (${state.decoysLeft})`;
+          btnDecoy.disabled = state.decoysLeft <= 0 || state.decoyCooldown > 0;
+          touchDecoy.style.display = 'flex';
+          touchDecoy.innerHTML = `诱饵<br>${state.decoysLeft}`;
+          touchDecoy.disabled = state.decoysLeft <= 0 || state.decoyCooldown > 0;
+        } else {
+          btnDecoy.classList.add('hidden');
+          touchDecoy.style.display = 'none';
+        }
+      }
+
+      // ---------- Geometry & Collision ----------
+      function circleRectCollide(cx, cy, cr, r) {
+        const nx = Math.max(r.x, Math.min(cx, r.x + r.w));
+        const ny = Math.max(r.y, Math.min(cy, r.y + r.h));
+        const dx = cx - nx;
+        const dy = cy - ny;
+        return dx * dx + dy * dy < cr * cr;
+      }
+
+      function isObstacleActive(ob) {
+        if (ob.type === 'shelf' && state && state.shelves[ob.shelfIdx]) {
+          return state.shelves[ob.shelfIdx].unlocked;
+        }
+        return true;
+      }
+
+      function moveWithCollisions(ent, dx, dy) {
+        const wasStuck = OBSTACLES.some(ob => isObstacleActive(ob) && circleRectCollide(ent.x, ent.y, ent.r, ob));
+        ent.x += dx;
+        if (!wasStuck) {
+          for (const ob of OBSTACLES) {
+            if (isObstacleActive(ob) && circleRectCollide(ent.x, ent.y, ent.r, ob)) {
+              ent.x -= dx;
+              break;
+            }
+          }
+        }
+        ent.y += dy;
+        if (!wasStuck) {
+          for (const ob of OBSTACLES) {
+            if (isObstacleActive(ob) && circleRectCollide(ent.x, ent.y, ent.r, ob)) {
+              ent.y -= dy;
+              break;
+            }
+          }
+        }
+      }
+
+      function dist(ax, ay, bx, by) {
+        return Math.hypot(ax - bx, ay - by);
+      }
+
+      function nearRect(px, py, r, pad = 28) {
+        return px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
+      }
+
+      // Ray-AABB intersection for flashlight occlusion
+      function rayRectDist(ox, oy, dx, dy, r) {
+        const invX = dx !== 0 ? 1 / dx : 1e9;
+        const invY = dy !== 0 ? 1 / dy : 1e9;
+        const t1 = (r.x - ox) * invX;
+        const t2 = (r.x + r.w - ox) * invX;
+        const t3 = (r.y - oy) * invY;
+        const t4 = (r.y + r.h - oy) * invY;
+        const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+        const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+        if (tmax < 0 || tmin > tmax) return Infinity;
+        return tmin > 0 ? tmin : tmax;
+      }
+
+      function castRay(ox, oy, angle, maxDist) {
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        let best = maxDist;
+        for (const ob of OBSTACLES) {
+          if (!isObstacleActive(ob)) continue;
+          const d = rayRectDist(ox, oy, dx, dy, ob);
+          if (d < best) best = d;
+        }
+        return { x: ox + dx * best, y: oy + dy * best, dist: best };
+      }
+
+      function isPlayerInGuardBeam(g) {
+        const px = state.player.x;
+        const py = state.player.y;
+        const d = dist(g.x, g.y, px, py);
+        if (d > g.range) return false;
+        const angToPlayer = Math.atan2(py - g.y, px - g.x);
+        let diff = angToPlayer - g.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > g.fov * 0.5) return false;
+        const ray = castRay(g.x, g.y, angToPlayer, g.range);
+        return ray.dist >= d - 6;
+      }
+
+      // ---------- Day & Night Updates ----------
+      function spawnCustomer() {
+        const unlocked = state.shelves.filter(s => s.unlocked);
+        const stocked = unlocked.filter(s => s.stock > 0);
+        const targetShelf = stocked.length > 0
+          ? stocked[Math.floor(Math.random() * stocked.length)]
+          : unlocked[Math.floor(Math.random() * unlocked.length)];
+        const price = targetShelf.minP + Math.floor(Math.random() * (targetShelf.maxP - targetShelf.minP + 1));
+        state.customers.push({
+          x: ZONES.frontDoor.x + (Math.random() * 20 - 10),
+          y: ZONES.frontDoor.y,
+          state: 'to_shelf',
+          shelfIdx: state.shelves.indexOf(targetShelf),
+          patience: 14,
+          maxPatience: 14,
+          price,
+          sayText: Math.random() < 0.72 ? CUSTOMER_LINES[Math.floor(Math.random() * CUSTOMER_LINES.length)] : '',
+          sayTimer: 3.8,
+          angle: -Math.PI / 2,
+          walkPhase: Math.random() * 6,
+          hairStyle: Math.floor(Math.random() * 3),
+          hairColor: ['#292524', '#78350f', '#d97706', '#475569'][Math.floor(Math.random() * 4)],
+          color: ['#b8637a', '#4a7fa3', '#7c6ba3', '#4e8f70'][Math.floor(Math.random() * 4)]
+        });
+      }
+
+      function updateCustomers(dt) {
+        state.spawnTimer -= dt;
+        const spawnInterval = state.day <= 2 ? 4.4 : state.day <= 4 ? 3.1 : 2.2;
+        if (state.spawnTimer <= 0 && state.customers.length < 7) {
+          spawnCustomer();
+          state.spawnTimer = spawnInterval;
+        }
+
+        const queueList = state.customers.filter(c => c.state === 'waiting');
+
+        // Update Man in Black Fence NPC
+        if (state.fence) {
+          const f = state.fence;
+          if (f.state === 'entering') {
+            const d = dist(f.x, f.y, f.tx, f.ty);
+            if (d < 8) {
+              f.state = 'waiting';
+              f.angle = Math.PI;
+            } else {
+              const vx = (f.tx - f.x) / d, vy = (f.ty - f.y) / d;
+              f.x += vx * 125 * dt; f.y += vy * 125 * dt;
+              f.angle = Math.atan2(vy, vx); f.walkPhase += dt * 10;
+            }
+          } else if (f.state === 'leaving') {
+            const d = dist(f.x, f.y, ZONES.frontDoor.x, ZONES.frontDoor.y + 20);
+            if (d < 12) {
+              state.fence = null;
+            } else {
+              const vx = (ZONES.frontDoor.x - f.x) / d, vy = (ZONES.frontDoor.y + 20 - f.y) / d;
+              f.x += vx * 130 * dt; f.y += vy * 130 * dt;
+              f.angle = Math.atan2(vy, vx); f.walkPhase += dt * 10;
+            }
+          }
+        }
+
+        for (let i = state.customers.length - 1; i >= 0; i--) {
+          const c = state.customers[i];
+          if (c.sayTimer > 0) c.sayTimer = Math.max(0, c.sayTimer - dt);
+          const speed = 105;
+
+          if (c.state === 'to_shelf') {
+            const sh = state.shelves[c.shelfIdx];
+            const tx = sh.x + sh.w * 0.5;
+            const ty = sh.y + sh.h + 22;
+            const d = dist(c.x, c.y, tx, ty);
+            if (d < 8) {
+              if (sh.stock > 0) {
+                sh.stock -= 1;
+                c.state = 'to_queue';
+              } else {
+                addFloat(c.x, c.y - 16, '货架空了!', '#fca5a5');
+                c.state = 'leaving';
+              }
+            } else {
+              const vx = (tx - c.x) / d, vy = (ty - c.y) / d;
+              c.x += vx * speed * dt;
+              c.y += vy * speed * dt;
+              c.angle = Math.atan2(vy, vx);
+              c.walkPhase += dt * 10;
+            }
+          } else if (c.state === 'to_queue') {
+            const qIdx = queueList.length;
+            const tx = 140 + qIdx * 28;
+            const ty = 428;
+            const d = dist(c.x, c.y, tx, ty);
+            if (d < 8) {
+              c.state = 'waiting';
+              queueList.push(c);
+            } else {
+              const vx = (tx - c.x) / d, vy = (ty - c.y) / d;
+              c.x += vx * speed * dt;
+              c.y += vy * speed * dt;
+              c.angle = Math.atan2(vy, vx);
+              c.walkPhase += dt * 10;
+            }
+          } else if (c.state === 'waiting') {
+            const myIdx = queueList.indexOf(c);
+            const tx = 140 + Math.max(0, myIdx) * 28;
+            const ty = 428;
+            c.x += (tx - c.x) * Math.min(1, dt * 6);
+            c.y += (ty - c.y) * Math.min(1, dt * 6);
+            c.patience -= dt;
+            if (c.patience <= 0) {
+              addFloat(c.x, c.y - 16, '等太久走了!', '#f87171');
+              c.state = 'leaving';
+            }
+          } else if (c.state === 'leaving') {
+            const tx = ZONES.frontDoor.x;
+            const ty = ZONES.frontDoor.y + 20;
+            const d = dist(c.x, c.y, tx, ty);
+            if (d < 12) {
+              state.customers.splice(i, 1);
+            } else {
+              const vx = (tx - c.x) / d, vy = (ty - c.y) / d;
+              c.x += vx * speed * 1.15 * dt;
+              c.y += vy * speed * 1.15 * dt;
+              c.angle = Math.atan2(vy, vx);
+              c.walkPhase += dt * 11;
+            }
+          }
+        }
+      }
+
+      function handleDayInteract() {
+        const p = state.player;
+        // 1. Checkout counter
+        if (nearRect(p.x, p.y, ZONES.counterInteract, 24)) {
+          const waiting = state.customers.find(c => c.state === 'waiting');
+          if (waiting) {
+            Sound.ding();
+            state.cash += waiting.price;
+            state.totalEarned += waiting.price;
+            state.safeBonus += 4;
+            waiting.state = 'leaving';
+            addFloat(p.x, p.y - 24, `+¥${waiting.price} (保险箱+¥4)`, '#86efac');
+            updateHUD();
+            return;
+          }
+        }
+        // 2. Warehouse pickup crate
+        if (nearRect(p.x, p.y, ZONES.warehouse, 18)) {
+          if (!p.carryingCrate) {
+            if (state.cash >= 5) {
+              state.cash -= 5;
+              p.carryingCrate = true;
+              Sound.crate();
+              addFloat(p.x, p.y - 24, '进货 -¥5', '#fde68a');
+              updateHUD();
+            } else {
+              Sound.error();
+              addFloat(p.x, p.y - 24, '现金不足 ¥5', '#f87171');
+            }
+            return;
+          }
+        }
+        // 3. Man in Black Fence trade
+        if (state.fence && state.fence.state === 'waiting' && dist(p.x, p.y, state.fence.x, state.fence.y) < 46) {
+          if (state.stash.length > 0) {
+            const sum = state.stash.reduce((acc, it) => acc + it.value, 0);
+            state.cash += sum;
+            state.totalEarned += sum;
+            state.stash = [];
+            Sound.pawn();
+            state.fence.bubble = '货不错，拿好钱，别声张。';
+            state.fence.state = 'leaving';
+            addFloat(state.fence.x, state.fence.y - 24, `黑市成交 +¥${sum}`, '#f9a8d4');
+            updateHUD();
+            return;
+          }
+        }
+        // 4. Restock unlocked shelf OR unlock expandable shelf
+        for (const sh of state.shelves) {
+          if (!sh.unlocked && nearRect(p.x, p.y, sh, 28)) {
+            if (state.cash >= sh.unlockCost) {
+              state.cash -= sh.unlockCost;
+              sh.unlocked = true;
+              sh.stock = 3;
+              // Push player & customers clear of newly solid shelf so nobody gets stuck
+              const pushOut = (ent, rad) => {
+                if (!circleRectCollide(ent.x, ent.y, rad, sh)) return;
+                const dTop = Math.abs(ent.y - sh.y);
+                const dBot = Math.abs(ent.y - (sh.y + sh.h));
+                const dLeft = Math.abs(ent.x - sh.x);
+                const dRight = Math.abs(ent.x - (sh.x + sh.w));
+                const m = Math.min(dTop, dBot, dLeft, dRight);
+                if (m === dTop) ent.y = sh.y - rad - 3;
+                else if (m === dBot) ent.y = sh.y + sh.h + rad + 3;
+                else if (m === dLeft) ent.x = sh.x - rad - 3;
+                else ent.x = sh.x + sh.w + rad + 3;
+              };
+              pushOut(p, p.r);
+              for (const c of state.customers) pushOut(c, 12);
+              Sound.unlockLoot();
+              addFloat(sh.x + sh.w / 2, sh.y - 10, `扩建「${sh.name}」!`, '#86efac');
+              updateHUD();
+            } else {
+              Sound.error();
+              addFloat(sh.x + sh.w / 2, sh.y - 10, `扩建需 ¥${sh.unlockCost}`, '#f87171');
+            }
+            return;
+          }
+          if (p.carryingCrate && sh.unlocked && nearRect(p.x, p.y, sh, 28) && sh.stock < sh.max) {
+            sh.stock = Math.min(sh.max, sh.stock + 3);
+            p.carryingCrate = false;
+            Sound.restock();
+            addFloat(sh.x + sh.w / 2, sh.y - 10, '补货完成!', '#bae6fd');
+            return;
+          }
+        }
+      }
+
+      function throwDecoy() {
+        if (!state || state.mode !== 'night') return;
+        if (state.decoysLeft <= 0 || state.decoyCooldown > 0) return;
+        const p = state.player;
+        const tx = Math.max(48, Math.min(WORLD_W - 48, p.x + Math.cos(p.angle) * 52));
+        const ty = Math.max(48, Math.min(WORLD_H - 48, p.y + Math.sin(p.angle) * 52));
+        state.decoysLeft -= 1;
+        state.decoyCooldown = 3.5;
+        Sound.coin();
+        state.ripples.push({ x: tx, y: ty, r: 6, maxR: 150, life: 1.0 });
+        addFloat(tx, ty - 14, '叮当!', '#e879f9');
+
+        // Alert nearest guard within 340px
+        let bestG = null, bestD = 340;
+        for (const g of state.guards) {
+          const d = dist(g.x, g.y, tx, ty);
+          if (d < bestD) { bestD = d; bestG = g; }
+        }
+        if (bestG) {
+          bestG.investigate = { x: tx, y: ty, wait: 3.4 };
+        }
+        updateHUD();
+      }
+
+      function updateNight(dt, nowMs) {
+        const p = state.player;
+        if (state.decoyCooldown > 0) {
+          state.decoyCooldown = Math.max(0, state.decoyCooldown - dt);
+          if (state.decoyCooldown === 0) updateHUD();
+        }
+        if (state.blackoutTimer > 0) {
+          state.blackoutTimer = Math.max(0, state.blackoutTimer - dt);
+        }
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          state.ripples[i].r += 160 * dt;
+          state.ripples[i].life -= dt;
+          if (state.ripples[i].life <= 0) state.ripples.splice(i, 1);
+        }
+
+        // Guard patrol, investigation, blackout stun & detection
+        let seen = false;
+        const speedMult = state.alarmActive ? 1.18 : 1.0;
+        for (const g of state.guards) {
+          if (g.confusedTimer > 0) {
+            g.confusedTimer = Math.max(0, g.confusedTimer - dt);
+            g.angle += dt * 3.5;
+          } else if (g.investigate) {
+            const d = dist(g.x, g.y, g.investigate.x, g.investigate.y);
+            if (d > 14) {
+              const vx = (g.investigate.x - g.x) / d;
+              const vy = (g.investigate.y - g.y) / d;
+              g.x += vx * g.speed * 0.9 * dt;
+              g.y += vy * g.speed * 0.9 * dt;
+              g.walkPhase = (g.walkPhase || 0) + dt * 8;
+              g.angle = Math.atan2(vy, vx);
+            } else {
+              g.investigate.wait -= dt;
+              g.angle += dt * 1.8;
+              if (g.investigate.wait <= 0) g.investigate = null;
+            }
+          } else {
+            const target = g.route[g.wp];
+            const d = dist(g.x, g.y, target.x, target.y);
+            if (d < 6) {
+              g.wp = (g.wp + 1) % g.route.length;
+            } else {
+              const vx = (target.x - g.x) / d;
+              const vy = (target.y - g.y) / d;
+              g.x += vx * g.speed * speedMult * dt;
+              g.y += vy * g.speed * speedMult * dt;
+              g.walkPhase = (g.walkPhase || 0) + dt * 8;
+              const desiredAngle = Math.atan2(vy, vx);
+              let diff = desiredAngle - g.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              g.angle += diff * Math.min(1, dt * 8);
+            }
+          }
+          if (dist(g.x, g.y, p.x, p.y) < g.r + p.r - 2) {
+            triggerCaught('撞上保安！');
+            return;
+          }
+          if (!g.confusedTimer && isPlayerInGuardBeam(g)) seen = true;
+        }
+
+        // Security Camera sweep (disabled during blackout)
+        if (state.blackoutTimer <= 0) {
+          for (const cam of state.cameras) {
+            cam.phase += dt * cam.speed;
+            cam.angle = cam.baseAngle + Math.sin(cam.phase) * cam.sweep;
+            if (isPlayerInGuardBeam(cam)) seen = true;
+          }
+        }
+
+        if (seen) {
+          state.suspicion = Math.min(100, state.suspicion + 65 * dt);
+          Sound.heartbeat(nowMs, state.suspicion);
+          if (state.suspicion >= 100) {
+            triggerCaught('手电照满警觉！');
+            return;
+          }
+        } else {
+          state.suspicion = Math.max(0, state.suspicion - 24 * dt);
+        }
+
+        // Breaker box trip (once per night)
+        if (!state.breakerUsed && nearRect(p.x, p.y, ZONES.breaker, 24) && interactJustPressed) {
+          state.breakerUsed = true;
+          state.blackoutTimer = 6.0;
+          Sound.powerDown();
+          for (const g of state.guards) g.confusedTimer = 3.2;
+          addFloat(ZONES.breaker.x + 20, ZONES.breaker.y + 34, '拉闸断电 6s!', '#38bdf8');
+          showBanner('⚡ 便利店断电！', '监控已瘫痪 6 秒，保安陷入混乱！', '#38bdf8', 1.8);
+          return;
+        }
+
+        // Back door extraction
+        if (nearRect(p.x, p.y, ZONES.backDoor, 12) && interactJustPressed) {
+          finishNightEscape();
+          return;
+        }
+
+        // Hold E to lockpick nearby unlooted treasure
+        let targetTreasure = null;
+        for (const tr of state.treasures) {
+          if (!tr.looted && nearRect(p.x, p.y, tr, 28)) {
+            targetTreasure = tr;
+            break;
+          }
+        }
+
+        if (interactPressed && targetTreasure) {
+          p.pickingTarget = targetTreasure;
+          p.pickProgress += dt;
+          Sound.pickTick(nowMs);
+          if (p.pickProgress >= targetTreasure.pickTime) {
+            targetTreasure.looted = true;
+            state.lootBag.push({ name: targetTreasure.name, value: targetTreasure.value });
+            Sound.unlockLoot();
+            addFloat(targetTreasure.x + 30, targetTreasure.y - 10, `得手 ${targetTreasure.name} (¥${targetTreasure.value})`, '#f9a8d4');
+            if (targetTreasure.id === 'core') {
+              state.alarmActive = true;
+              showBanner('🚨 星核已失窃！', '保安加速巡逻中，速从右下后门撤离！', '#f472b6', 2.2);
+            }
+            p.pickingTarget = null;
+            p.pickProgress = 0;
+            updateHUD();
+          }
+        } else {
+          p.pickingTarget = null;
+          p.pickProgress = 0;
+        }
+      }
+
+      function update(dt, nowMs) {
+        if (!state || state.mode === 'start' || state.mode === 'paused' || state.mode === 'gameover') {
+          interactJustPressed = false;
+          return;
+        }
+
+        if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+
+        // Floats
+        for (let i = state.floats.length - 1; i >= 0; i--) {
+          state.floats[i].y -= 26 * dt;
+          state.floats[i].life -= dt;
+          if (state.floats[i].life <= 0) state.floats.splice(i, 1);
+        }
+
+        if (state.mode === 'shutter') {
+          state.shutterProgress += dt * 1.9;
+          if (state.shutterProgress >= 1) {
+            enterNight();
+          }
+          interactJustPressed = false;
+          return;
+        }
+
+        // Player movement (locked while lockpicking)
+        const p = state.player;
+        if (!p.pickingTarget) {
+          let mx = 0, my = 0;
+          if (keys['KeyW'] || keys['ArrowUp'] || touchDir.up) my -= 1;
+          if (keys['KeyS'] || keys['ArrowDown'] || touchDir.down) my += 1;
+          if (keys['KeyA'] || keys['ArrowLeft'] || touchDir.left) mx -= 1;
+          if (keys['KeyD'] || keys['ArrowRight'] || touchDir.right) mx += 1;
+          if (mx !== 0 || my !== 0) {
+            const len = Math.hypot(mx, my);
+            const vx = mx / len, vy = my / len;
+            moveWithCollisions(p, vx * p.speed * dt, vy * p.speed * dt);
+            p.angle = Math.atan2(vy, vx);
+            p.walkPhase += dt * 13;
+          }
+        }
+
+        if (state.mode === 'day') {
+          const prevSec = Math.ceil(state.dayTimer);
+          state.dayTimer -= dt;
+          if (Math.ceil(state.dayTimer) !== prevSec) updateHUD();
+          updateCustomers(dt);
+          if (interactJustPressed) handleDayInteract();
+          if (state.dayTimer <= 0) beginShutterTransition();
+        } else if (state.mode === 'night') {
+          const prevSec = Math.ceil(state.nightTimer);
+          state.nightTimer -= dt;
+          if (Math.ceil(state.nightTimer) !== prevSec) updateHUD();
+          updateNight(dt, nowMs);
+          if (state.mode === 'night' && state.nightTimer <= 0) {
+            triggerCaught('天亮未撤离！');
+          }
+        }
+
+        interactJustPressed = false;
+      }
+
+      // ---------- Rendering ----------
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      // ---------- RPG Maker 16x16 Pixel-Art Sprite Engine ----------
+      const PIXEL_SPRITES = {
+        clerk: [
+          '.....OOOOOO.....',
+          '....OHHHHHHO....',
+          '...OHHHHHHHHO...',
+          '...OHSSSSSSHO...',
+          '...OSEESSSESO...',
+          '...OSSSSSSSSO...',
+          '....OSSSSSSO....',
+          '..OOCCCCCCCCOO..',
+          '.OCCAAAAAAAAACO.',
+          '.OSSAAAAAAAAASO.',
+          '..OOAAAAAAAAOO..',
+          '....OAAAAAAO....',
+          '....OPP..PPO....',
+          '...OBB....BBO...',
+          '...OO......OO...'
+        ],
+        thief: [
+          '.....OOOOOO.....',
+          '....OHHHHHHO....',
+          '...OHMMMMMMHO...',
+          '...OHMEEEEMHO...',
+          '...OHSSSSSSHO...',
+          '....OSSSSSSO....',
+          '..OOCCCCCCCCOO..',
+          '.OCCCCCCCCCCCCO.',
+          '.OSSCCCCCCCCSSO.',
+          '..OOCCCCCCCCOO..',
+          '....OCCCCCCO....',
+          '....OPP..PPO....',
+          '...OBB....BBO...',
+          '...OO......OO...'
+        ],
+        guard: [
+          '....OOOOOOOO....',
+          '...OGGGGGGGGO...',
+          '...OGGYYYYGGO...',
+          '...OHSSSSSSHO...',
+          '...OSEESSSESO...',
+          '...OSSSSSSSSO...',
+          '....OSSSSSSO....',
+          '..OOUUUUUUUUOO..',
+          '.OUUVVVVVVVVUUO.',
+          '.OSSUUUUUUUUTTO.',
+          '..OOUUUUUUUUOO..',
+          '....OUUUUUUO....',
+          '....OPP..PPO....',
+          '...OBB....BBO...',
+          '...OO......OO...'
+        ],
+        fence: [
+          '...OOOOOOOOOO...',
+          '..OHHHHHHHHHHO..',
+          '...OHHHHHHHHO...',
+          '...OHGGGGGGHO...',
+          '...OSSSSSSSSO...',
+          '....OSSSSSSO....',
+          '..OOTTTTTTTTOO..',
+          '.OTTVVVVVVVVTTO.',
+          '.OSSTTTTTTTTSSO.',
+          '..OOTTTTTTTTOO..',
+          '....OTTTTTTO....',
+          '....OPP..PPO....',
+          '...OBB....BBO...',
+          '...OO......OO...'
+        ]
+      };
+
+      function drawPixelSprite(grid, pal, cx, cy, px = 3, flipX = false, walkPhase = 0) {
+        const rows = grid.length;
+        const cols = grid[0].length;
+        const ox = Math.round(cx - (cols * px) / 2);
+        const bob = Math.abs(Math.sin(walkPhase)) * 2.2;
+        const oy = Math.round(cy - (rows * px) / 2 - bob);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(Math.round(cx - 12), Math.round(cy + 13), 24, 6);
+
+        for (let r = 0; r < rows; r++) {
+          const rowStr = grid[r];
+          for (let c = 0; c < cols; c++) {
+            const ch = rowStr[flipX ? cols - 1 - c : c];
+            if (ch === '.') continue;
+            const col = pal[ch];
+            if (!col) continue;
+            let dy = 0;
+            if (r >= 11 && Math.sin(walkPhase) > 0.25 && c < cols / 2) dy = -2;
+            if (r >= 11 && Math.sin(walkPhase) < -0.25 && c >= cols / 2) dy = -2;
+            ctx.fillStyle = col;
+            ctx.fillRect(Math.round(ox + c * px), Math.round(oy + r * px + dy), Math.ceil(px), Math.ceil(px));
+          }
+        }
+      }
+
+      function drawRpgBox(x, y, w, h, bg = 'rgba(15, 23, 42, 0.94)', border = '#f8fafc') {
+        const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
+        ctx.fillStyle = bg;
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
+      }
+
+      function drawPixelPlant(x, y, isNight) {
+        // RPG Maker potted plant
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x - 10, y + 10, 20, 6);
+        ctx.fillStyle = isNight ? '#451a03' : '#b45309';
+        ctx.fillRect(x - 8, y + 2, 16, 12);
+        ctx.fillStyle = isNight ? '#78350f' : '#d97706';
+        ctx.fillRect(x - 10, y, 20, 4);
+        ctx.fillStyle = isNight ? '#064e3b' : '#16a34a';
+        ctx.fillRect(x - 10, y - 12, 20, 12);
+        ctx.fillStyle = isNight ? '#065f46' : '#4ade80';
+        ctx.fillRect(x - 6, y - 16, 12, 8);
+      }
+
+      function render() {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(scale, scale);
+
+        const isNight = state.mode === 'night';
+        const nowSec = performance.now() / 1000;
+
+        // 1. RPG Maker Pixel Wood/Tile Floor
+        ctx.fillStyle = isNight ? '#161526' : '#decaab';
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        for (let tx = 24; tx < WORLD_W - 24; tx += 32) {
+          for (let ty = 24; ty < WORLD_H - 24; ty += 32) {
+            // Coordinate hash: stable across frames and sessions.
+            const seed = (((tx * 73856093) ^ (ty * 19349663)) >>> 0);
+            const tones = isNight ? ['#17253b','#18273e','#152238','#1a293f'] : ['#e8d3ae','#ead7b5','#e4cfaa','#eddabb'];
+            ctx.fillStyle = tones[(seed ^ (seed >>> 13)) & 3];
+            ctx.fillRect(tx, ty, 32, 32);
+            ctx.fillStyle = isNight ? 'rgba(150,180,210,0.045)' : 'rgba(255,248,224,0.13)';
+            ctx.fillRect(tx, ty, 32, 1);
+            if (seed % 3 !== 0) ctx.fillRect(tx, ty, 1, 32);
+            ctx.fillStyle = isNight ? 'rgba(0,0,0,0.15)' : 'rgba(100,69,34,0.09)';
+            ctx.fillRect(tx, ty + 31, 32, 1);
+            ctx.fillRect(tx + 31, ty, 1, 32);
+            if (seed % 4 === 0) ctx.fillRect(tx + 5 + seed % 20, ty + 6 + (seed >>> 8) % 18, 2, 1);
+          }
+        }
+        // 2.5D Wall Ambient Occlusion shadow strip along top & left walls
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(24, 24, WORLD_W - 48, 8);
+        ctx.fillRect(24, 24, 6, WORLD_H - 48);
+
+        // Aisle carpet runners & checkout queue mat
+        ctx.fillStyle = isNight ? 'rgba(30, 58, 138, 0.22)' : 'rgba(180, 83, 9, 0.12)';
+        ctx.fillRect(268, 205, 224, 42);
+        ctx.fillRect(584, 155, 64, 240);
+        // Queue mat in front of counter
+        ctx.fillStyle = isNight ? '#172542' : '#d97706';
+        ctx.fillRect(118, 412, 160, 32);
+        ctx.strokeStyle = isNight ? '#334155' : '#fef3c7';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(120, 414, 156, 28);
+
+        // Welcome mat at front door
+        ctx.fillStyle = isNight ? '#1e293b' : '#dc2626';
+        ctx.fillRect(ZONES.frontDoor.x - 28, WORLD_H - 52, 56, 24);
+        ctx.strokeStyle = isNight ? '#475569' : '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ZONES.frontDoor.x - 26, WORLD_H - 50, 52, 20);
+
+        // Top-wall convenience store fixtures: Glowing Beverage Coolers & 24H Sign
+        for (const cx of [252, 306, 442, 496]) {
+          ctx.fillStyle = isNight ? '#0f172a' : '#334155';
+          ctx.fillRect(cx, 24, 48, 30);
+          ctx.fillStyle = isNight ? 'rgba(56, 189, 248, 0.25)' : '#bae6fd';
+          ctx.fillRect(cx + 4, 27, 40, 22);
+          // Mini soda bottles inside cooler
+          ctx.fillStyle = isNight ? '#38bdf8' : '#0284c7';
+          ctx.fillRect(cx + 8, 32, 6, 12);
+          ctx.fillStyle = isNight ? '#4ade80' : '#16a34a';
+          ctx.fillRect(cx + 18, 32, 6, 12);
+          ctx.fillStyle = isNight ? '#f87171' : '#dc2626';
+          ctx.fillRect(cx + 28, 32, 6, 12);
+        }
+        // 24H Neon / Store Sign on wall
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(576, 25, 68, 26);
+        ctx.strokeStyle = isNight ? '#38bdf8' : '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(576, 25, 68, 26);
+        ctx.fillStyle = isNight ? '#7dd3fc' : '#fde047';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText('24H 便利', 582, 42);
+
+        // Daytime warm sunbeams from front glass window
+        if (!isNight) {
+          const sun = ctx.createLinearGradient(80, 516, 240, 290);
+          sun.addColorStop(0, 'rgba(255,230,158,0.43)');
+          sun.addColorStop(1, 'rgba(255,240,196,0)');
+          ctx.fillStyle = sun;
+          ctx.beginPath();
+          ctx.moveTo(28, WORLD_H - 24);
+          ctx.lineTo(136, WORLD_H - 24);
+          ctx.lineTo(290, 290);
+          ctx.lineTo(148, 290);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. Warehouse Tile Zone + Wooden Pallet & Crates
+        ctx.fillStyle = isNight ? '#1f1e33' : '#d4c1a1';
+        ctx.fillRect(ZONES.warehouse.x - 10, ZONES.warehouse.y - 10, ZONES.warehouse.w + 20, ZONES.warehouse.h + 20);
+        ctx.strokeStyle = isNight ? '#334155' : '#92400e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ZONES.warehouse.x - 10, ZONES.warehouse.y - 10, ZONES.warehouse.w + 20, ZONES.warehouse.h + 20);
+
+        ctx.fillStyle = isNight ? '#334155' : '#78350f';
+        ctx.fillRect(54, 54, 118, 50);
+        for (let sy = 58; sy <= 90; sy += 16) {
+          ctx.fillStyle = isNight ? '#475569' : '#92400e';
+          ctx.fillRect(56, sy, 114, 10);
+        }
+        for (const [cx, cy] of [[62, 56], [114, 60]]) {
+          ctx.fillStyle = isNight ? '#475569' : '#b45309';
+          ctx.fillRect(cx, cy, 42, 34);
+          ctx.fillStyle = isNight ? '#64748b' : '#d97706';
+          ctx.fillRect(cx + 2, cy + 2, 38, 24);
+          ctx.fillStyle = isNight ? '#94a3b8' : '#fef3c7';
+          ctx.fillRect(cx + 17, cy + 2, 8, 24);
+        }
+        ctx.fillStyle = isNight ? '#94a3b8' : '#451a03';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText('仓库·进货(¥5)', 56, 128);
+
+        // Decorative potted plants
+        drawPixelPlant(112, WORLD_H - 42, isNight);
+        drawPixelPlant(834, WORLD_H - 42, isNight);
+
+        // 3. Front Door & Back Door
+        ctx.fillStyle = isNight ? '#1e293b' : '#7dd3fc';
+        ctx.fillRect(ZONES.frontDoor.x - 36, WORLD_H - 24, 72, 24);
+        ctx.strokeStyle = isNight ? '#475569' : '#0284c7';
+        ctx.strokeRect(ZONES.frontDoor.x - 36, WORLD_H - 24, 72, 24);
+        ctx.fillStyle = isNight ? '#64748b' : '#0c4a6e';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText('正门', ZONES.frontDoor.x - 12, WORLD_H - 8);
+
+        const exitPulse = isNight ? (0.7 + 0.3 * Math.sin(nowSec * 4)) : 1;
+        ctx.fillStyle = isNight ? `rgba(6, 95, 70, ${exitPulse})` : '#334155';
+        ctx.fillRect(ZONES.backDoor.x, ZONES.backDoor.y, ZONES.backDoor.w, ZONES.backDoor.h);
+        ctx.strokeStyle = isNight ? '#34d399' : '#64748b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(ZONES.backDoor.x, ZONES.backDoor.y, ZONES.backDoor.w, ZONES.backDoor.h);
+        ctx.fillStyle = isNight ? '#ecfdf5' : '#cbd5e1';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(isNight ? '后门撤离' : '后门', ZONES.backDoor.x + 10, ZONES.backDoor.y + 35);
+
+        // 4. 2.5D RPG Maker Walls, Shelves & Counter
+        for (const ob of OBSTACLES) {
+          if (ob.type === 'wall') {
+            ctx.fillStyle = isNight ? '#0f0e1a' : '#4f3829';
+            ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+            ctx.fillStyle = isNight ? '#26243d' : '#735038';
+            ctx.fillRect(ob.x + 2, ob.y + 2, ob.w - 4, Math.max(4, ob.h - 8));
+            if (ob.h <= 28) {
+              ctx.fillStyle = isNight ? '#3a3659' : '#9c6b43';
+              ctx.fillRect(ob.x, ob.y + ob.h - 6, ob.w, 6);
+            }
+          } else if (ob.type === 'shelf') {
+            const sh = state.shelves[ob.shelfIdx];
+            if (!sh.unlocked) {
+              if (!isNight) {
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+                ctx.fillStyle = 'rgba(217, 119, 6, 0.14)';
+                ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+                ctx.fillStyle = '#78350f';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText(`+扩建${sh.name} ¥${sh.unlockCost}`, ob.x + 4, ob.y + ob.h / 2 + 4);
+                ctx.restore();
+              }
+              continue;
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.24)';
+            ctx.fillRect(ob.x + 3, ob.y + 5, ob.w, ob.h);
+            ctx.fillStyle = isNight ? '#26243d' : '#735038';
+            ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+            ctx.fillStyle = isNight ? '#2c2945' : (ob.shelfIdx === 3 ? '#8c4a38' : '#9c6b43');
+            ctx.fillRect(ob.x + 3, ob.y + 3, ob.w - 6, ob.h - 10);
+
+            const horizontal = ob.w > ob.h;
+            const itemColors = ['#c95b4b', '#d9b45b', '#5b9c6e', '#5d95b8', '#9975b0'];
+            for (let k = 0; k < sh.max; k++) {
+              const ix = horizontal ? Math.round(ob.x + 10 + k * ((ob.w - 20) / sh.max)) : ob.x + 9;
+              const iy = horizontal ? ob.y + 7 : Math.round(ob.y + 10 + k * ((ob.h - 22) / sh.max));
+              const iw = horizontal ? 18 : ob.w - 18;
+              const ih = horizontal ? ob.h - 20 : 16;
+              if (k < sh.stock) {
+                const col = isNight ? '#3b82f6' : itemColors[(k + ob.shelfIdx) % itemColors.length];
+                ctx.fillStyle = col;
+                ctx.fillRect(ix, iy, iw, ih);
+                // Pixel product detail (bottle cap / label / oden steam)
+                ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                ctx.fillRect(ix + 3, iy + 2, iw - 6, 3);
+                ctx.fillStyle = 'rgba(15,23,42,0.28)';
+                ctx.fillRect(ix + 2, iy + Math.floor(ih * 0.55), iw - 4, 3);
+                if (ob.shelfIdx === 3 && !isNight) {
+                  const steamY = iy - 4 - ((nowSec * 12 + k * 5) % 8);
+                  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+                  ctx.fillRect(ix + 7, Math.round(steamY), 3, 3);
+                }
+              } else {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.fillRect(ix, iy, iw, ih);
+              }
+            }
+            ctx.fillStyle = isNight ? '#94a3b8' : '#451a03';
+            ctx.font = 'bold 11px monospace';
+            ctx.fillText(`${sh.name} ${sh.stock}/${sh.max}`, ob.x + 2, ob.y - 5);
+          } else if (ob.type === 'counter') {
+            ctx.fillStyle = 'rgba(0,0,0,0.24)';
+            ctx.fillRect(ob.x + 3, ob.y + 5, ob.w, ob.h);
+            ctx.fillStyle = isNight ? '#26243d' : '#735038';
+            ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+            ctx.fillStyle = isNight ? '#334155' : '#d97706';
+            ctx.fillRect(ob.x + 4, ob.y + 4, ob.w - 8, ob.h - 12);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(ob.x + 18, ob.y + 8, 34, 22);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(ob.x + 22, ob.y + 11, 16, 8);
+            ctx.fillStyle = isNight ? '#94a3b8' : '#fef3c7';
+            ctx.font = 'bold 12px monospace';
+            ctx.fillText('收银台', ob.x + 74, ob.y + 25);
+          }
+        }
+
+        // Breaker Box
+        ctx.fillStyle = state.breakerUsed ? '#334155' : '#475569';
+        ctx.fillRect(ZONES.breaker.x, ZONES.breaker.y, ZONES.breaker.w, ZONES.breaker.h);
+        ctx.strokeStyle = state.breakerUsed ? '#64748b' : '#facc15';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ZONES.breaker.x, ZONES.breaker.y, ZONES.breaker.w, ZONES.breaker.h);
+        ctx.fillStyle = state.breakerUsed ? '#94a3b8' : '#fde047';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText('⚡电箱', ZONES.breaker.x + 6, ZONES.breaker.y + 14);
+
+        // Sound ripples
+        for (const rp of state.ripples) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, rp.life);
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 5. Pixel Treasures with glass reflection & sparkle
+        for (const tr of state.treasures) {
+          ctx.fillStyle = tr.kind === 'safe' ? '#334155' : '#1e3a8a';
+          ctx.fillRect(tr.x, tr.y, tr.w, tr.h);
+          ctx.strokeStyle = tr.looted ? '#475569' : (tr.kind === 'safe' ? '#94a3b8' : '#38bdf8');
+          ctx.lineWidth = 2;
+          ctx.strokeRect(tr.x, tr.y, tr.w, tr.h);
+
+          // Glass sheen on display cases
+          if (tr.kind === 'cabinet') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.fillRect(tr.x + 4, tr.y + 4, 12, tr.h - 8);
+          }
+
+          const cx = Math.round(tr.x + tr.w / 2);
+          const cy = Math.round(tr.y + tr.h / 2);
+          if (!tr.looted) {
+            if (tr.id === 'watch') {
+              ctx.fillStyle = '#fbbf24';
+              ctx.fillRect(cx - 7, cy - 7, 14, 14);
+              ctx.fillStyle = '#fef3c7';
+              ctx.fillRect(cx - 4, cy - 4, 8, 8);
+              ctx.fillStyle = '#78350f';
+              ctx.fillRect(cx - 1, cy - 4, 2, 4);
+              ctx.fillRect(cx, cy - 1, 4, 2);
+            } else if (tr.id === 'gem') {
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillRect(cx - 6, cy - 6, 12, 12);
+              ctx.fillStyle = '#bae6fd';
+              ctx.fillRect(cx - 3, cy - 3, 6, 6);
+            } else {
+              ctx.fillStyle = '#64748b';
+              ctx.fillRect(cx - 16, cy - 6, 10, 10);
+              ctx.fillStyle = '#f472b6';
+              ctx.fillRect(cx + 4, cy - 7, 12, 14);
+              ctx.fillStyle = '#fbcfe8';
+              ctx.fillRect(cx + 7, cy - 4, 6, 8);
+            }
+            if (Math.sin(nowSec * 5 + tr.x) > 0.3) {
+              ctx.fillStyle = '#fff';
+              ctx.fillRect(cx - 12, cy - 12, 3, 3);
+            }
+          }
+          const lbl = tr.looted ? '已空' : `${tr.name} ¥${tr.value}`;
+          ctx.font = 'bold 11px monospace';
+          const lx = Math.min(WORLD_W - 28 - ctx.measureText(lbl).width, tr.x - 4);
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillText(lbl, lx + 1, tr.y - 5);
+          ctx.fillStyle = isNight ? '#f4ecd8' : '#2e2016';
+          ctx.fillText(lbl, lx, tr.y - 6);
+        }
+
+        // Security Cameras
+        if (isNight) {
+          for (const cam of state.cameras) {
+            if (state.blackoutTimer <= 0) {
+              const rays = 16;
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(cam.x, cam.y);
+              for (let i = 0; i <= rays; i++) {
+                const ang = cam.angle - cam.fov * 0.5 + (cam.fov * i) / rays;
+                const hit = castRay(cam.x, cam.y, ang, cam.range);
+                ctx.lineTo(hit.x, hit.y);
+              }
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+              ctx.fill();
+              ctx.restore();
+            }
+            ctx.fillStyle = state.blackoutTimer > 0 ? '#475569' : '#ef4444';
+            ctx.fillRect(cam.x - 6, cam.y - 6, 12, 12);
+          }
+        }
+
+        // 6. Man in Black Fence NPC (RPG Maker 16x16 Sprite)
+        if (!isNight && state.fence) {
+          const f = state.fence;
+          drawPixelSprite(PIXEL_SPRITES.fence, {
+            O: '#020617', H: '#1e293b', G: '#38bdf8', S: '#fde68a', T: '#0f172a', V: '#475569', P: '#0f172a', B: '#020617'
+          }, f.x, f.y, 3, Math.cos(f.angle) < 0, f.walkPhase);
+          if (f.bubble) {
+            ctx.font = 'bold 11px monospace';
+            const bw = ctx.measureText(f.bubble).width + 16;
+            drawRpgBox(f.x - bw / 2, f.y - 48, bw, 22, 'rgba(15, 23, 42, 0.94)', '#f472b6');
+            ctx.fillStyle = '#f9a8d4';
+            ctx.fillText(f.bubble, f.x - bw / 2 + 8, f.y - 33);
+          }
+        }
+
+        // 6b. Customers (RPG Maker 16x16 Chibi Sprites + Dialogue Boxes)
+        for (const c of state.customers) {
+          drawPixelSprite(PIXEL_SPRITES.clerk, {
+            O: '#1e293b',
+            H: c.hairColor || '#292524',
+            S: '#fde68a',
+            E: '#0f172a',
+            C: c.color,
+            A: c.color,
+            P: '#334155',
+            B: '#0f172a'
+          }, c.x, c.y, 3, Math.cos(c.angle || 0) < 0, c.walkPhase || 0);
+
+          if (c.state === 'to_queue' || c.state === 'waiting') {
+            ctx.fillStyle = '#fb923c';
+            ctx.fillRect(Math.round(c.x + 10), Math.round(c.y - 2), 9, 8);
+          }
+          if (c.sayText && c.sayTimer > 0) {
+            ctx.font = '11px monospace';
+            const bw = ctx.measureText(c.sayText).width + 14;
+            drawRpgBox(c.x - bw / 2, c.y - 48, bw, 20, 'rgba(255, 255, 255, 0.95)', '#475569');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(c.sayText, c.x - bw / 2 + 7, c.y - 34);
+          }
+          if (c.state === 'waiting') {
+            const pct = Math.max(0, c.patience / c.maxPatience);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(c.x - 14, c.y - 25, 28, 5);
+            ctx.fillStyle = pct > 0.4 ? '#4ade80' : '#f87171';
+            ctx.fillRect(c.x - 14, c.y - 25, 28 * pct, 5);
+          }
+        }
+
+        // 7. Guards (Night RPG Maker 16x16 Guard Sprites + Raycasted Flashlights)
+        if (isNight) {
+          for (const g of state.guards) {
+            const rays = 28;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(g.x, g.y);
+            for (let i = 0; i <= rays; i++) {
+              const ang = g.angle - g.fov * 0.5 + (g.fov * i) / rays;
+              const hit = castRay(g.x, g.y, ang, g.range);
+              ctx.lineTo(hit.x, hit.y);
+            }
+            ctx.closePath();
+            const grad = ctx.createRadialGradient(g.x, g.y, 10, g.x, g.y, g.range);
+            grad.addColorStop(0, 'rgba(254, 240, 138, 0.54)');
+            grad.addColorStop(0.38, 'rgba(254, 240, 138, 0.27)');
+            grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.restore();
+
+            drawPixelSprite(PIXEL_SPRITES.guard, {
+              O: '#020617', G: '#172554', Y: '#facc15', H: '#1e293b', S: '#fde68a', E: '#0f172a',
+              U: '#1e40af', V: '#60a5fa', T: '#fde68a', P: '#0f172a', B: '#020617'
+            }, g.x, g.y, 3, Math.cos(g.angle) < 0, g.walkPhase || 0);
+
+            if (g.confusedTimer > 0) {
+              ctx.fillStyle = '#38bdf8';
+              ctx.font = 'bold 16px monospace';
+              ctx.fillText('!?', g.x - 8, g.y - 24);
+            } else if (g.investigate) {
+              ctx.fillStyle = '#e879f9';
+              ctx.font = 'bold 16px monospace';
+              ctx.fillText('?', g.x - 5, g.y - 24);
+            }
+          }
+        }
+
+        // 8. Player (RPG Maker 16x16 Clerk / Thief Sprite)
+        const p = state.player;
+        const pFlip = Math.cos(p.angle || 0) < 0;
+        if (isNight) {
+          drawPixelSprite(PIXEL_SPRITES.thief, {
+            O: '#020617', H: '#0f172a', M: '#1e1b4b', E: '#f472b6', S: '#fde68a',
+            C: '#312e81', P: '#0f172a', B: '#020617'
+          }, p.x, p.y, 3, pFlip, p.walkPhase || 0);
+          if (state.lootBag.length > 0) {
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(Math.round(p.x + (pFlip ? 8 : -16)), Math.round(p.y - 4), 10, 12);
+          }
+        } else {
+          drawPixelSprite(PIXEL_SPRITES.clerk, {
+            O: '#1e293b', H: '#451a03', S: '#fde68a', E: '#0f172a',
+            C: '#d69e4e', A: '#4a7c59', P: '#334155', B: '#0f172a'
+          }, p.x, p.y, 3, pFlip, p.walkPhase || 0);
+          if (p.carryingCrate) {
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(Math.round(p.x - 10), Math.round(p.y - 32), 20, 14);
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 32), 4, 14);
+          }
+        }
+
+        // 9. Smooth Night Darkness Vignette + Treasure Glints
+        if (isNight) {
+          ctx.save();
+          const darkGrad = ctx.createRadialGradient(p.x, p.y, 75, p.x, p.y, 185);
+          darkGrad.addColorStop(0, 'rgba(4, 8, 22, 0)');
+          darkGrad.addColorStop(1, 'rgba(4, 8, 22, 0.40)');
+          ctx.fillStyle = darkGrad;
+          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+          // Soft local lighting, drawn before progress and interaction UI.
+          const lights = [[p.x,p.y,130,'155,185,220',0.10]];
+          if (state.blackoutTimer <= 0) lights.push([170,385,145,'255,198,112',0.19],[300,56,145,'255,218,145',0.16],[475,56,145,'255,218,145',0.16]);
+          for (const [x,y,r,rgb,alpha] of lights) {
+            const glow=ctx.createRadialGradient(x,y,0,x,y,r);
+            glow.addColorStop(0, 'rgba('+rgb+','+alpha+')');
+            glow.addColorStop(1, 'rgba('+rgb+',0)');
+            ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,r*2,r*2);
+          }
+          ctx.save();ctx.translate(WORLD_W/2,WORLD_H/2);ctx.scale(1, WORLD_H/WORLD_W);
+          const edge=ctx.createRadialGradient(0,0,220,0,0,620);
+          edge.addColorStop(0,'rgba(2,4,12,0)');edge.addColorStop(1,'rgba(2,4,12,0.50)');
+          ctx.fillStyle=edge;ctx.fillRect(-480,-480,960,960);ctx.restore();
+          for (const tr of state.treasures) {
+            if (!tr.looted) {
+              const pulse = 0.4 + 0.25 * Math.sin(nowSec * 3.5);
+              const g2 = ctx.createRadialGradient(
+                tr.x + tr.w / 2, tr.y + tr.h / 2, 2,
+                tr.x + tr.w / 2, tr.y + tr.h / 2, 28
+              );
+              g2.addColorStop(0, `rgba(250, 204, 21, ${pulse})`);
+              g2.addColorStop(1, 'rgba(250, 204, 21, 0)');
+              ctx.fillStyle = g2;
+              ctx.beginPath();
+              ctx.arc(tr.x + tr.w / 2, tr.y + tr.h / 2, 28, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+
+        // 10. Lockpick Progress Ring
+        if (p.pickingTarget) {
+          const pct = Math.min(1, p.pickProgress / p.pickingTarget.pickTime);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+          ctx.strokeStyle = '#f472b6';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        // 11. Suspicion Bar (Night)
+        if (isNight && state.suspicion > 0) {
+          const bw = 200;
+          const bx = WORLD_W / 2 - bw / 2;
+          drawRpgBox(bx, 34, bw, 20, 'rgba(15, 23, 42, 0.9)', '#f8fafc');
+          ctx.fillStyle = state.suspicion > 70 ? '#ef4444' : '#f59e0b';
+          ctx.fillRect(bx + 4, 38, ((bw - 8) * state.suspicion) / 100, 12);
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(`警觉 ${Math.round(state.suspicion)}%`, bx + 70, 48);
+        }
+
+        // 12. Contextual Prompt near player (RPG Maker window)
+        const prompt = getContextPrompt();
+        if (prompt) {
+          ctx.font = 'bold 11px monospace';
+          const tw = ctx.measureText(prompt).width + 18;
+          drawRpgBox(p.x - tw / 2, p.y + 24, tw, 24, 'rgba(15, 23, 42, 0.92)', '#fde047');
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(prompt, p.x - tw / 2 + 9, p.y + 40);
+        }
+
+        // 13. Floating Texts
+        for (const fl of state.floats) {
+          ctx.globalAlpha = Math.max(0, fl.life / fl.maxLife);
+          ctx.fillStyle = fl.color;
+          ctx.font = 'bold 13px monospace';
+          ctx.fillText(fl.text, fl.x - 24, fl.y);
+        }
+        ctx.globalAlpha = 1;
+
+        // 14. Shutter Transition
+        if (state.mode === 'shutter') {
+          const h = WORLD_H * Math.min(1, state.shutterProgress);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(0, 0, WORLD_W, h);
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 3;
+          for (let sy = 20; sy < h; sy += 24) {
+            ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(WORLD_W, sy); ctx.stroke();
+          }
+        }
+
+        // 15. RPG Maker Classic Double-Bordered Banner Window
+        if (state.bannerTimer > 0) {
+          drawRpgBox(WORLD_W / 2 - 220, 62, 440, 58, 'rgba(15, 23, 42, 0.94)', state.bannerColor);
+          ctx.fillStyle = state.bannerColor;
+          ctx.font = 'bold 15px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.bannerTitle, WORLD_W / 2, 86);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '12px monospace';
+          ctx.fillText(state.bannerSub, WORLD_W / 2, 106);
+          ctx.textAlign = 'left';
+        }
+
+        ctx.restore();
+      }
+
+      function getContextPrompt() {
+        const p = state.player;
+        if (state.mode === 'day') {
+          if (state.fence && state.fence.state === 'waiting' && dist(p.x, p.y, state.fence.x, state.fence.y) < 46) {
+            return '按 E 与黑衣人销赃变现';
+          }
+          if (nearRect(p.x, p.y, ZONES.counterInteract, 24) && state.customers.some(c => c.state === 'waiting')) {
+            return '按 E 收银结账';
+          }
+          if (nearRect(p.x, p.y, ZONES.warehouse, 18) && !p.carryingCrate) {
+            return '按 E 进货 (¥5)';
+          }
+          for (const sh of state.shelves) {
+            if (!sh.unlocked && nearRect(p.x, p.y, sh, 28)) {
+              return `按 E 花 ¥${sh.unlockCost} 扩建「${sh.name}」`;
+            }
+            if (p.carryingCrate && sh.unlocked && nearRect(p.x, p.y, sh, 28) && sh.stock < sh.max) {
+              return '按 E 补货';
+            }
+          }
+        } else if (state.mode === 'night') {
+          if (!state.breakerUsed && nearRect(p.x, p.y, ZONES.breaker, 24)) {
+            return '按 E 拉闸断电 (瘫痪监控)';
+          }
+          if (nearRect(p.x, p.y, ZONES.backDoor, 12)) {
+            return '按 E 从后门撤离';
+          }
+          for (const tr of state.treasures) {
+            if (!tr.looted && nearRect(p.x, p.y, tr, 28)) {
+              return `按住 E 撬锁 (${tr.name})`;
+            }
+          }
+        }
+        return '';
+      }
+
+      // ---------- Resize & Main Loop ----------
+      function resizeCanvas() {
+        const rect = canvasWrap.getBoundingClientRect();
+        const availW = Math.max(300, rect.width - 12);
+        const availH = Math.max(200, rect.height - 12);
+        scale = Math.min(availW / WORLD_W, availH / WORLD_H);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = `${Math.floor(WORLD_W * scale)}px`;
+        canvas.style.height = `${Math.floor(WORLD_H * scale)}px`;
+        canvas.width = Math.floor(WORLD_W * scale * dpr);
+        canvas.height = Math.floor(WORLD_H * scale * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (state) render();
+      }
+
+      function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        update(dt, ts);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ---------- Input & UI Wiring ----------
+      function togglePause() {
+        if (!state || state.mode === 'start' || state.mode === 'gameover') return;
+        if (state.mode === 'paused') {
+          state.mode = state.prevMode;
+          pauseOverlay.classList.add('hidden');
+        } else {
+          state.prevMode = state.mode;
+          state.mode = 'paused';
+          pauseOverlay.classList.remove('hidden');
+        }
+      }
+
+      function startNewGame() {
+        Sound.unlock();
+        state = createInitialState();
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        startDay(1);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        keys[e.code] = true;
+        if (e.code === 'KeyE' && !e.repeat) {
+          interactPressed = true;
+          interactJustPressed = true;
+        }
+        if (e.code === 'Space' && !e.repeat) {
+          throwDecoy();
+        }
+        if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+          beginShutterTransition();
+        }
+        if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+          togglePause();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'KeyE') interactPressed = false;
+      });
+
+      // Touch D-Pad
+      document.querySelectorAll('.dpad-btn').forEach(btn => {
+        const dir = btn.dataset.dir;
+        const setDir = (val) => {
+          touchDir[dir] = val;
+          btn.classList.toggle('active', val);
+        };
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); Sound.unlock(); setDir(true); });
+        btn.addEventListener('pointerup', () => setDir(false));
+        btn.addEventListener('pointerleave', () => setDir(false));
+        btn.addEventListener('pointercancel', () => setDir(false));
+      });
+
+      touchInteract.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        Sound.unlock();
+        interactPressed = true;
+        interactJustPressed = true;
+        touchInteract.classList.add('active');
+      });
+      const releaseInteract = () => {
+        interactPressed = false;
+        touchInteract.classList.remove('active');
+      };
+      touchInteract.addEventListener('pointerup', releaseInteract);
+      touchInteract.addEventListener('pointerleave', releaseInteract);
+      touchInteract.addEventListener('pointercancel', releaseInteract);
+
+      touchDecoy.addEventListener('click', () => { Sound.unlock(); throwDecoy(); });
+      btnDecoy.addEventListener('click', () => { Sound.unlock(); throwDecoy(); });
+      touchShift.addEventListener('click', () => { Sound.unlock(); beginShutterTransition(); });
+      btnShift.addEventListener('click', () => { Sound.unlock(); beginShutterTransition(); });
+      btnPause.addEventListener('click', togglePause);
+      btnBgm.addEventListener('click', () => {
+        Sound.unlock();
+        const on = Sound.toggleBgm();
+        btnBgm.textContent = on ? '🎵 BGM' : '🎵 关';
+      });
+      btnMute.addEventListener('click', () => {
+        const m = Sound.toggleMute();
+        btnMute.textContent = m ? '🔇 静音' : '🔊 音效';
+      });
+
+      document.getElementById('btn-start').addEventListener('click', startNewGame);
+      document.getElementById('btn-toggle-help').addEventListener('click', () => {
+        document.getElementById('help-panel').classList.toggle('hidden');
+      });
+      document.getElementById('btn-open-load').addEventListener('click', () => {
+        renderSaveSlots();
+        document.getElementById('save-overlay').classList.remove('hidden');
+      });
+      document.getElementById('btn-open-save').addEventListener('click', () => {
+        renderSaveSlots();
+        document.getElementById('save-overlay').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-save').addEventListener('click', () => {
+        document.getElementById('save-overlay').classList.add('hidden');
+      });
+      document.getElementById('btn-resume').addEventListener('click', togglePause);
+      document.getElementById('btn-restart-pause').addEventListener('click', startNewGame);
+      document.getElementById('btn-restart-end').addEventListener('click', startNewGame);
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => {
+        state = createInitialState();
+        resizeCanvas();
+        updateHUD();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>

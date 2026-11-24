@@ -1,0 +1,45 @@
+{
+  "name": "night-shift-seven-nights",
+  "version": "2.0.0",
+  "description": "夜班便利店：七夜 - 六条人物线与五种结局",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build-game.cjs",
+    "start": "electron .",
+    "pack": "electron-builder --win portable --x64"
+  },
+  "keywords": [],
+  "author": "Night Shift",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.nightshift.sevennights",
+    "productName": "夜班便利店-七夜",
+    "asar": true,
+    "directories": {
+      "output": "../发行版"
+    },
+    "files": [
+      "main.cjs",
+      "night_shift_convenience_store.html",
+      "icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": {
+        "arch": [
+          "x64"
+        ],
+        "target": "portable"
+      },
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "夜班便利店-七夜-便携版.exe"
+    }
+  }
+}
