@@ -1,0 +1,2995 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>夜班便利店：七夜 · 留灯的人</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #16131c;
+      color: #f4ecd8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #16131c;
+    }
+    #hud {
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #231e2c;
+      border-bottom: 3px solid #d4c4a8;
+      box-shadow: inset 0 -2px 0 #463c57;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+      font-size: 12.5px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 0;
+      background: #181420;
+      border: 2px solid #5c506e;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.day-mode { border-color: #c88d4b; color: #f5dfb4; background: #332415; }
+    .pill.night-mode { border-color: #6b8cae; color: #d5e4f2; background: #192438; }
+    .pill.cash { color: #a8d5a2; border-color: #4f7d4b; }
+    .pill.rent { color: #e6a09a; border-color: #9e4b45; }
+    .pill.loot { color: #e0a3be; border-color: #9c4d72; }
+    .hud-btn {
+      background: #30293d;
+      color: #f4ecd8;
+      border: 2px solid #a899b8;
+      border-radius: 0;
+      box-shadow: inset 0 -2px 0 #181420;
+      padding: 4px 9px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hud-btn:hover { background: #433a54; border-color: #f4ecd8; }
+    .hud-btn:active { transform: translateY(1px); box-shadow: none; }
+    .hud-btn.shift-btn {
+      background: #3b5878;
+      border-color: #a7c2de;
+      color: #fff;
+    }
+    .hud-btn.shift-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 8px;
+    }
+    canvas {
+      display: block;
+      border-radius: 0;
+      border: 3px solid #d4c4a8;
+      box-shadow: 0 0 0 3px #100d14, 0 16px 40px rgba(0, 0, 0, 0.75);
+      background: #181622;
+      touch-action: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Touch Controls */
+    #touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 1024px;
+      padding: 6px 14px 10px;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 12;
+      touch-action: none;
+    }
+    @media (pointer: coarse), (max-width: 820px) {
+      #touch-controls { display: flex; }
+      #hud { font-size: 11.5px; padding: 5px 8px; }
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 40px);
+      gap: 3px;
+    }
+    .dpad-btn {
+      background: #1e293b;
+      border: 2px solid #94a3b8;
+      border-radius: 0;
+      color: #f1f5f9;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .dpad-btn.active { background: #2563eb; border-color: #f8fafc; }
+    .dpad-empty { visibility: hidden; }
+    .action-pad { display: flex; gap: 8px; align-items: center; }
+    .touch-act {
+      width: 68px;
+      height: 68px;
+      border-radius: 0;
+      border: 2px solid #f8fafc;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.4);
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.2;
+      touch-action: none;
+    }
+    .touch-act.interact { background: #b56c38; }
+    .touch-act.interact.active { transform: translateY(2px); box-shadow: none; }
+    .touch-act.shift { background: #1d4ed8; width: 60px; height: 60px; font-size: 11px; }
+    .touch-act.shift:disabled { opacity: 0.4; }
+
+    /* Classic RPG Maker Window Overlays */
+    .hidden { display: none !important; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 8, 18, 0.78);
+      z-index: 30;
+      padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background: #231e2c;
+      border: 3px solid #e6dac3;
+      box-shadow: 0 0 0 3px #100d14, inset 0 0 0 2px #5c506e;
+      border-radius: 0;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+    }
+    .split-banner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 3px solid #5c506e;
+    }
+    .split-day {
+      background: #3b2a1c;
+      padding: 12px 14px;
+      color: #f4ecd8;
+      border-right: 2px solid #6b4e35;
+    }
+    .split-night {
+      background: #1a2236;
+      padding: 12px 14px;
+      color: #d5e1f0;
+    }
+    .modal-body { padding: 18px 20px 20px; }
+    .modal-title { font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-bottom: 4px; color: #e8c77b; }
+    .modal-sub { font-size: 12px; color: #b5abc4; margin-bottom: 12px; }
+    .rule-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .rule-box {
+      background: #181420;
+      border: 2px solid #4d425e;
+      padding: 10px;
+    }
+    .rule-box h4 { font-size: 12.5px; margin-bottom: 4px; }
+    .rule-box.day h4 { color: #deb368; }
+    .rule-box.night h4 { color: #8ab0d4; }
+    .keys-line {
+      font-size: 11.5px;
+      color: #d6cebf;
+      background: #181420;
+      border: 2px solid #4d425e;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+    }
+    .primary-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: 2px solid #f0dfb4;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff9eb;
+      background: #9c5b2d;
+      cursor: pointer;
+    }
+    .primary-btn:hover { background: #b56c38; }
+    .primary-btn:active { transform: translateY(2px); box-shadow: none; }
+    .secondary-btn {
+      width: 100%;
+      padding: 9px 14px;
+      margin-top: 8px;
+      border: 2px solid #64748b;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: #1e293b;
+      cursor: pointer;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px dashed #334155;
+      font-size: 13px;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .best-badge {
+      font-size: 12px;
+      color: #e8c77b;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      #hud {display:grid;grid-template-columns:auto auto 1fr;gap:3px 6px;padding:4px 6px;font-size:10px;}
+      #hud .hud-group {display:contents;}
+      #hud .hud-group > span:not([id]) {display:none;}
+      #hud .pill {padding:2px!important;}
+      #timer-pill {grid-column:1;grid-row:1;}
+      #cash-pill {grid-column:2;grid-row:1;}
+      #rent-pill {grid-column:3;grid-row:1;justify-self:end;}
+      #phase-pill {grid-column:1 / 3;grid-row:2;font-size:9px;}
+      #hud .hud-group:last-child {display:flex;grid-column:3;grid-row:2;flex-wrap:nowrap;justify-content:flex-end;gap:3px;}
+      #hud .hud-btn {font-size:9px;padding:3px 4px;min-height:25px;}
+      #hud #btn-decoy {display:none;}
+      #btn-shift {font-size:0!important;} #btn-shift::after {content:attr(data-short);font-size:9px;}
+    }
+#story-strip{width:100%;max-width:1024px;flex-shrink:0;display:grid;grid-template-columns:1fr auto auto;gap:5px 16px;padding:9px 14px;background:#182429;border-bottom:1px solid #46615a;font-size:12px;color:#c5d2c6;align-items:center}
+#story-chapter{font-weight:700;color:#d8c399}#story-task{grid-column:1;font-size:11px;color:#9eb8ac}#story-balance{grid-column:2;grid-row:1 / 3;color:#e8b9a0}#btn-journal{grid-column:3;grid-row:1 / 3;background:#2c433f;color:#c9e7d8;border:1px solid #688e7c;padding:8px 12px;cursor:pointer}
+#story-layer{position:fixed;inset:0;z-index:100;background:rgba(9,13,22,.87);display:flex;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(4px)}
+#story-layer.hidden,#story-strip.hidden{display:none}
+#story-card{width:min(760px,100%);max-height:calc(100dvh - 48px);overflow-y:auto;background:#19222a;border:1px solid #637066;box-shadow:0 0 0 5px #111923,0 24px 100px #0008;color:#dfdfd0;padding:30px 34px;line-height:1.85;user-select:text}
+.story-header{display:flex;gap:18px;align-items:center;border-bottom:1px solid #3c4b4b;padding-bottom:20px;margin-bottom:20px}#story-portrait{width:66px;height:76px;flex-shrink:0;background:linear-gradient(135deg,#263836,#151d28);border:2px solid var(--portrait);box-shadow:inset 0 0 0 5px #19232c;color:var(--portrait);font-size:32px;display:grid;place-items:center}
+#story-eyebrow{color:#9ebaae;font-size:11px;letter-spacing:2px}#story-title{font-size:25px;font-weight:650;line-height:1.4;margin:6px 0}#story-speaker{font-size:11px;color:#a6aea7}
+#story-body p{white-space:pre-line;font-size:14px;line-height:1.95;margin:0 0 16px;user-select:text}#story-actions{display:flex;flex-direction:column;gap:9px;margin-top:24px;padding-top:20px;border-top:1px solid #3c4b4b}.story-choice{font:inherit;font-size:13px;color:#dce8da;background:#263d3c;border:1px solid #6d9180;padding:11px 16px;cursor:pointer;text-align:left;line-height:1.6}.story-choice:hover,.story-choice:focus-visible{background:#38544c;outline:2px solid #d5bb83;outline-offset:2px}.story-choice:disabled{opacity:.42;cursor:not-allowed}.story-caption{font-size:11px;color:#83958e;margin-top:14px}
+#btn-story-start{width:100%;padding:12px;background:#557363;border:2px solid #bed1b2;color:#fff2d7;font-weight:bold;font-size:15px;cursor:pointer;margin-bottom:8px}#btn-start{opacity:.85}
+@media(min-width:821px){#hud{font-size:11px;gap:5px}#hud .hud-group{flex-wrap:nowrap;gap:4px!important;padding-left:4px!important;padding-right:4px!important}#hud .hud-btn{font-size:10px;padding:4px 5px}#loot-pill{font-size:10px}}
+@media(max-width:600px){#story-layer{padding:12px}#story-card{padding:18px;max-height:calc(100dvh - 24px)}#story-title{font-size:21px}#story-portrait{width:44px;height:55px;font-size:25px}.story-header{gap:12px}#story-body p{font-size:13px}#story-strip{padding:5px 8px;gap:3px 6px;font-size:10px}#story-task{font-size:9px}#btn-journal{padding:6px;font-size:10px}#story-balance{font-size:9px}}
+
+/* 夜班：旧瓷砖、褪色绿漆、收据纸。 */
+html,body,#app{background:#171c1b;color:#c8cbc2;font-family:'Microsoft YaHei',sans-serif}
+#hud{background:#202724;border:0;border-bottom:1px solid #424b44;box-shadow:none;padding:9px 14px;font-weight:400}
+#hud .hud-group{background:transparent!important;border:0!important}.pill{background:transparent;border:0;box-shadow:none;font-weight:400;color:#c8cbc2!important}.pill.rent{color:#bfa58e!important}
+.hud-btn,#btn-journal{background:transparent!important;border:1px solid #536056!important;box-shadow:none!important;color:#c3c9bc!important;font-weight:400}.hud-btn:hover,#btn-journal:hover{background:#35433c!important}
+#canvas-wrap{padding:12px}canvas{border:0!important;box-shadow:0 14px 60px #0005!important}
+#story-strip{background:#1b2420;border-bottom:1px solid #39483e;padding:8px 14px}#story-chapter{color:#b9c8af;font-weight:400}#story-task{color:#83988b}#story-balance{color:#b9a58d}
+.overlay{background:#101a16d9;backdrop-filter:blur(3px)}.modal-card{background:#d7d2bf!important;color:#303c35!important;border:1px solid #a5aa94!important;box-shadow:8px 8px 0 #0c171755!important}.modal-title{font-family:'SimSun',serif;color:#293f34!important;letter-spacing:4px;font-weight:400!important}.modal-sub{color:#5c695e!important}.modal-body{padding:26px!important}.split-banner{border-bottom:1px solid #a7ab99!important}.split-day,.split-night{background:#324b40!important;color:#c4cbb7!important;border:0!important;font-weight:400!important}.best-record{color:#667562!important}
+#start-overlay .modal-card{max-width:460px!important}#start-overlay .modal-title{font-size:34px!important;margin:14px 0!important}#start-overlay button,.modal-body button{background:transparent!important;color:#354a3b!important;border:1px solid #8a9885!important;box-shadow:none!important;font-weight:400!important}#start-overlay button:hover{background:#c4ccb5!important}#btn-story-start{background:#354e40!important;color:#e3e4d1!important;margin-top:10px}
+#story-layer{background:#101a18c9;backdrop-filter:blur(3px)}#story-card{background:#ded9c6;color:#354038;border:0;box-shadow:7px 9px 0 #09151070;padding:30px 40px;max-width:720px;background-image:repeating-linear-gradient(0deg,transparent,transparent 29px,#aaa98c12 30px)}.story-header{border-bottom:1px solid #a5ab95;padding-bottom:18px}#story-title{font-family:'SimSun',serif;font-size:27px;letter-spacing:1px;color:#293b31;font-weight:400}#story-eyebrow{color:#6e806c;letter-spacing:2px}#story-speaker{color:#6a7565}#story-portrait{background:#aeb9a0;box-shadow:none;border:1px solid #879580;image-rendering:pixelated}#story-body p{font-size:14px;line-height:2.15}.story-caption{color:#7d8773}#story-actions{border-color:#afb49f}.story-choice{background:transparent;color:#354b3a;border:1px solid #8e9c84;font-weight:400}.story-choice:hover,.story-choice:focus-visible{background:#c6ceb7;outline-color:#59765d}.story-choice:before{content:'';color:#8b977c}
+#touch-controls{background:#1b2420}.dpad-btn,.touch-act{background:#27372f!important;border:1px solid #627364!important;box-shadow:none!important;color:#c5cdb9!important;border-radius:2px!important}
+@media(max-width:600px){#story-card{padding:20px}#story-title{font-size:22px}#story-body p{font-size:13px}#canvas-wrap{padding:4px}#hud{padding:5px 8px}#start-overlay .modal-title{font-size:28px!important}}
+#start-overlay .modal-card{display:grid;grid-template-columns:320px 1fr;width:min(800px,94vw);max-width:800px!important;background:#d7d2bf!important}#start-overlay .modal-body{align-self:center;text-align:left!important;padding:28px!important}.storefront{align-self:stretch;background:#243b32;display:grid;align-content:center}.storefront canvas{width:100%;height:auto;display:block;image-rendering:pixelated;box-shadow:none!important}#start-overlay .modal-title{letter-spacing:2px;font-size:30px!important}#start-overlay .best-badge{text-align:left;font-size:11px;color:#6c7865;line-height:1.8}#start-overlay .secondary-btn{border:0!important;border-bottom:1px solid #aab199!important;text-align:left;padding:10px 0}#start-overlay .story-choice{font-size:11px;text-align:left!important;border:0!important;padding:9px 0!important}#start-overlay #btn-story-start{text-align:left;padding-left:14px;margin:12px 0;color:#edf0d8!important;background:#3e5845!important}
+#pause-overlay .modal-card,#save-overlay .modal-card,#end-overlay .modal-card{border-top:7px solid #62775b!important}.modal-card .keys-line,.modal-card .rule-box{color:#4b604d!important;background:#c7ceb7!important;border:1px solid #a0ad91}.modal-card .rule-box h4{color:#3c5d43!important}#save-slots-list>div{background:#c9cfba!important;border:1px solid #a2ae94!important;padding:14px!important}#save-slots-list span,#save-slots-list strong{color:#52674f!important}#save-slots-list button{background:#546e53!important;color:#e5e9d5!important;border:0!important;padding:8px 12px!important}#story-portrait{width:76px;height:86px;padding:0;background:#b6c1a5}#hud .pill{font-variant-numeric:tabular-nums}.stat-row{border-color:#a5af96}
+@media(max-width:650px){#start-overlay .modal-card{display:block;width:94vw;max-height:90dvh;overflow:auto}.storefront{height:155px;overflow:hidden}.storefront canvas{width:100%;height:250px;object-fit:cover;object-position:center 65%;margin-top:-30px}#start-overlay .modal-body{padding:16px 22px!important}#start-overlay .modal-title{font-size:26px!important;margin:4px 0!important}#story-portrait{width:52px;height:60px}#start-overlay .best-badge{margin-bottom:3px}#start-overlay button{padding-top:8px!important;padding-bottom:8px!important}}
+
+</style>
+<style>
+#rotate-note {display:none}
+@media (orientation:portrait) and (max-width:900px) {
+ #app {margin-top:36px;height:calc(100% - 36px)}
+ #rotate-note {display:block;position:fixed;z-index:1000;top:0;left:0;right:0;padding:9px 4px;text-align:center;background:#29483c;color:#fff1ce;font:600 14px sans-serif;pointer-events:none}
+}
+</style>
+<style>
+/* A ruled ledger edge carries the paper treatment into the in-game toolbar. */
+#hud {border-bottom:1px solid #8c9782;background:#27372f}
+#hud .hud-btn,#btn-journal {border-radius:3px;background:#dedbc9!important;color:#334939!important;border-color:#a8af98!important}
+#hud .hud-btn:hover,#btn-journal:hover {background:#cbd5bb!important}
+#hud .hud-btn:focus-visible,#btn-journal:focus-visible {outline:2px solid #e7bd79;outline-offset:2px}
+@media(max-width:820px){
+ #hud {padding:7px 10px;gap:5px 8px;grid-template-columns:auto auto minmax(0,1fr)}
+ #hud .hud-group:last-child {gap:5px;flex-wrap:wrap;padding:0}
+ #hud .hud-btn,#btn-journal {font-size:11px;min-height:30px;padding:4px 7px}
+ #btn-shift::after {font-size:11px}
+ #story-strip {padding:7px 10px;gap:4px 9px}
+ #story-task {font-size:10px;line-height:1.45}
+ #pause-overlay .modal-body button,#save-overlay .modal-body button {min-height:32px}
+}
+</style>
+<style>
+@media(max-width:820px){
+ #loot-pill:not(.hidden){grid-column:1/-1;grid-row:3;justify-self:start}
+}
+@media(min-width:821px){
+ #hud{flex-wrap:wrap;font-size:13px;row-gap:6px}
+ #hud .hud-btn,#loot-pill{font-size:12px}
+ #story-strip{grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;padding-block:5px}
+ #story-strip>*{grid-column:auto;grid-row:1}
+}
+#preview-help{color:#415544;font-size:13px}
+</style>
+<style>#touch-shift,#btn-shift{touch-action:none}</style>
+</head>
+<body>
+  <aside id="rotate-note">请横屏游玩 · 将手机旋转 90°，即可放大游戏画面</aside>
+  <div id="app">
+    <header id="hud">
+      <div class="hud-group" style="background:#181420;border:2px solid #5c506e;padding:2px 8px;gap:10px;">
+        <span id="phase-pill" class="pill day-mode" style="border:none;padding:2px 4px;"> 第 1 天 · 白天</span>
+        <span style="color:#5c506e;">|</span>
+        <span id="timer-pill" class="pill" style="border:none;padding:2px 2px;background:transparent;"> 45s</span>
+        <span style="color:#5c506e;">|</span>
+        <span id="cash-pill" class="pill cash" style="border:none;padding:2px 2px;background:transparent;"> ¥60</span>
+        <span style="color:#5c506e;">|</span>
+        <span id="rent-pill" class="pill rent" style="border:none;padding:2px 2px;background:transparent;"> 房租 ¥55</span>
+        <span id="loot-pill" class="pill loot hidden" style="border:none;padding:2px 4px;background:transparent;"> 赃物 ¥0</span>
+      </div>
+      <div class="hud-group">
+        <button id="btn-decoy" class="hud-btn hidden" title="按下 Space 扔硬币引开保安"> Space 诱饵 (2)</button>
+        <button id="btn-shift" class="hud-btn shift-btn" title="按下 Shift 打烊入夜">Shift 打烊入夜</button>
+        <button id="btn-bgm" class="hud-btn" title="开启/关闭背景音乐"> BGM</button>
+        <button id="btn-mute" class="hud-btn" title="静音/开启全部声音"> 音效</button>
+        <button id="btn-pause" class="hud-btn" title="暂停 (Esc / P)"> 暂停</button>
+      </div>
+    </header>
+
+    <div id="story-strip" class="hidden"><span id="story-chapter"></span><span id="story-task"></span><span id="story-balance"></span><button id="btn-journal" title="J：打开档案">档案 J</button></div><div id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Start Overlay -->
+      <div id="start-overlay" class="overlay">
+        <div class="modal-card" style="max-width:420px;">
+          <div class="split-banner">
+            <div class="split-day">
+              <div style="font-size:11px;opacity:.85;">DAY · 店员</div>
+              <div style="font-size:13px;font-weight:700;margin-top:2px;">进货 · 补货 · 扩建</div>
+            </div>
+            <div class="split-night">
+              <div style="font-size:11px;opacity:.85;">NIGHT · 怪盗</div>
+              <div style="font-size:13px;font-weight:700;margin-top:2px;">撬柜 · 断电 · 撤离</div>
+            </div>
+          </div>
+          <div class="modal-body" style="text-align:center;">
+            <div class="modal-title" style="font-size:26px;margin-bottom:6px;">夜班便利店</div>
+            <div class="modal-sub" style="margin-bottom:10px;">七夜，六个人，一本不能烧掉的账。</div>
+            <div id="best-record-start" class="best-badge"></div>
+            <div id="help-panel" class="hidden" style="text-align:left;font-size:11.5px;line-height:1.55;background:#181420;border:2px solid #4d425e;padding:10px;margin-bottom:12px;">
+              <div><b style="color:#deb368;">白天：</b>WASD 移动，<b>E</b> 进货(¥5)/补货/结账/扩建虚线货架，找<b>黑衣人</b>销赃。按 <b>Shift</b> 提前打烊换更多夜晚时间。</div>
+              <div style="margin-top:4px;"><b style="color:#8ab0d4;">夜晚：</b>按住 <b>E</b> 撬柜/保险箱，<b>Space</b> 扔硬币引开保安，上方<b>电箱</b>按 <b>E</b> 断电，从右下<b>后门</b>撤离。夜里按住 <b>Shift</b> 穿店员制服伪装，保安认不出你，但伪装时偷不了东西。避开摄像头，也别撞上保安。</div>
+            </div>
+            <p id="preview-help">若预览不能运行游戏，请用浏览器直接打开这个 HTML 文件。</p>
+            <button id="btn-story-start">开始七夜 · 剧情模式</button><button id="btn-start" class="primary-btn">经典生存 · 无剧情</button>
+            <button id="btn-open-load" class="secondary-btn"> 读取存档（3 个档位）</button>
+            <button id="btn-toggle-help" class="secondary-btn"> 玩法与按键说明</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay hidden">
+        <div class="modal-card" style="max-width:360px;">
+          <div class="modal-body" style="text-align:center;">
+            <div class="modal-title">游戏暂停</div>
+            <div class="modal-sub">卷帘门拉到一半，喘口气</div>
+            <button id="btn-hints" class="secondary-btn" aria-pressed="true">首日引导：开启</button>
+            <button id="btn-resume" class="primary-btn">继续营业</button>
+            <button id="btn-open-save" class="secondary-btn"> 保存 / 读取存档</button>
+            <button id="btn-restart-pause" class="secondary-btn">重新开局</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RPG Save / Load Overlay -->
+      <div id="save-overlay" class="overlay hidden">
+        <div class="modal-card" style="max-width:460px;">
+          <div class="modal-body">
+            <div id="save-modal-title" class="modal-title" style="font-size:18px;"> 存档管理（每日清晨自动存档）</div>
+            <div class="modal-sub">共 3 个独立存档位，支持随时保存、读档与导出备份</div>
+            <div id="save-slots-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+            <button id="btn-close-save" class="secondary-btn">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary / Game Over Overlay -->
+      <div id="end-overlay" class="overlay hidden">
+        <div class="modal-card" style="max-width:420px;">
+          <div class="modal-body">
+            <div id="end-title" class="modal-title">店铺倒闭</div>
+            <div id="end-sub" class="modal-sub">清晨房租扣款失败，便利店关门大吉。</div>
+            <div style="margin:14px 0;background:rgba(30,41,59,0.7);border-radius:10px;padding:10px 14px;">
+              <div class="stat-row"><span>坚持天数</span><strong id="stat-days">0 天</strong></div>
+              <div class="stat-row"><span>累计总收入</span><strong id="stat-earned">¥0</strong></div>
+              <div class="stat-row"><span>历史最佳</span><strong id="stat-best">0 天 / ¥0</strong></div>
+            </div>
+            <button id="btn-restart-end" class="primary-btn">再来一局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touch-controls">
+      <div class="dpad">
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="up">▲</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="left"></button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="right"></button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="down">▼</button>
+        <div class="dpad-empty"></div>
+      </div>
+      <div class="action-pad">
+        <button id="touch-decoy" class="touch-act shift" style="background:linear-gradient(145deg,#9333ea,#6b21a8);display:none;">诱饵<br>2</button>
+        <button id="touch-shift" class="touch-act shift">打烊<br>入夜</button>
+        <button id="touch-interact" class="touch-act interact">互动<br>长按撬锁</button>
+      </div>
+    </div>
+  </div>
+
+<div id="story-layer" class="hidden" role="dialog" aria-modal="true" aria-labelledby="story-title" aria-hidden="true"><article id="story-card"><header class="story-header"><div id="story-portrait"></div><div><div id="story-eyebrow"></div><h1 id="story-title"></h1><div id="story-speaker"></div></div></header><div id="story-body"></div><div id="story-actions"></div><div class="story-caption">阅读时世界暂停 · 选择会写入自动存档 · Tab 切换选项 / Enter 确认</div></article></div>
+<script>
+    (() => {
+      // ---------- Constants & Map ----------
+      const WORLD_W = 960;
+      const WORLD_H = 540;
+      const STORAGE_KEY = 'night_shift_store_best_v1';
+      const SAVE_SLOTS_KEY = 'night_shift_store_saves_v2';
+
+      const TREASURES = [
+        { id: 'watch', name: '星尘怀表', value: 35, pickTime: 1.5, x: 675, y: 120, w: 64, h: 40, kind: 'cabinet' },
+        { id: 'gem',   name: '月光宝石', value: 55, pickTime: 2.3, x: 675, y: 315, w: 64, h: 40, kind: 'cabinet' },
+        { id: 'core',  name: '镇店之宝·星核', value: 90, pickTime: 3.4, x: 845, y: 78, w: 68, h: 52, kind: 'safe' }
+      ];
+
+      // Obstacles (block movement & night flashlight rays)
+      const OBSTACLES = [
+        // Outer walls (top, bottom, left, right)
+        { x: 0, y: 0, w: WORLD_W, h: 24, type: 'wall' },
+        { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24, type: 'wall' },
+        { x: 0, y: 0, w: 24, h: WORLD_H, type: 'wall' },
+        { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H, type: 'wall' },
+        // Warehouse divider wall with doorway
+        { x: 220, y: 24, w: 18, h: 105, type: 'wall' },
+        // 3 Store Shelves (also cover at night!)
+        { x: 300, y: 145, w: 145, h: 44, type: 'shelf', shelfIdx: 0 },
+        { x: 300, y: 265, w: 145, h: 44, type: 'shelf', shelfIdx: 1 },
+        { x: 515, y: 195, w: 46, h: 155, type: 'shelf', shelfIdx: 2 },
+        // Checkout Counter
+        { x: 110, y: 355, w: 150, h: 46, type: 'counter' },
+        // Expandable Shelves (solid once unlocked)
+        { x: 300, y: 385, w: 145, h: 44, type: 'shelf', shelfIdx: 3 },
+        { x: 515, y: 75, w: 46, h: 92, type: 'shelf', shelfIdx: 4 },
+        // Display Cabinets & Safe (solid)
+        { x: 675, y: 120, w: 64, h: 40, type: 'cabinet' },
+        { x: 675, y: 315, w: 64, h: 40, type: 'cabinet' },
+        { x: 845, y: 78, w: 68, h: 52, type: 'safe' }
+      ];
+
+      const CUSTOMER_LINES = [
+        '刚下夜班，来瓶冰可乐！',
+        '听说昨晚当铺又收了好货…',
+        '老板，这店里能加点热食吗？',
+        '这精品柜的怀表真亮眼',
+        '赶时间，麻烦快点结账~',
+        '你们店晚上还营业吗？',
+        '帮我拿包辣条和气泡水',
+        '最近街角保安巡逻挺勤啊',
+        '这便利店麻雀虽小五脏俱全'
+      ];
+
+      const ZONES = {
+        warehouse: { x: 48, y: 48, w: 140, h: 105 },
+        counterInteract: { x: 110, y: 310, w: 150, h: 55 },
+        frontDoor: { x: 60, y: 492 },
+        backDoor: { x: 855, y: 445, w: 72, h: 62 },
+        breaker: { x: 370, y: 24, w: 46, h: 20 }
+      };
+
+      const PATROL_ROUTE_1 = [
+        { x: 615, y: 95 },
+        { x: 785, y: 95 },
+        { x: 785, y: 410 },
+        { x: 615, y: 410 }
+      ];
+      const PATROL_ROUTE_2 = [
+        { x: 475, y: 110 },
+        { x: 475, y: 425 },
+        { x: 625, y: 425 },
+        { x: 625, y: 110 }
+      ];
+
+      // ---------- WebAudio Synthesizer & Chiptune BGM ----------
+      const Sound = (() => {
+        let ctx = null;
+        let muted = false;
+        let bgmEnabled = true;
+        let bgmMode = 'none'; // none | day | night
+        let bgmStep = 0;
+        let bgmTimer = null;
+        let lastHeartbeat = 0;
+        let lastTick = 0;
+
+        // Cozy C-major RPG shop melody (frequencies in Hz, 0 = rest)
+        const DAY_LEAD = [
+          523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
+          440.00, 0, 523.25, 659.25, 587.33, 0, 0, 0,
+          523.25, 0, 659.25, 783.99, 880.00, 0, 783.99, 659.25,
+          587.33, 659.25, 523.25, 0, 523.25, 0, 0, 0
+        ];
+        const DAY_BASS = [
+          130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+          110.00, 0, 164.81, 0, 146.83, 0, 196.00, 0,
+          130.81, 0, 196.00, 0, 174.61, 0, 130.81, 0,
+          196.00, 0, 146.83, 0, 130.81, 0, 196.00, 0
+        ];
+
+        // Sneaky A-minor stealth heist groove
+        const NIGHT_LEAD = [
+          440.00, 0, 0, 523.25, 493.88, 0, 440.00, 0,
+          392.00, 0, 440.00, 0, 329.63, 0, 0, 0,
+          440.00, 0, 523.25, 0, 587.33, 0, 523.25, 493.88,
+          440.00, 392.00, 329.63, 0, 293.66, 0, 329.63, 0
+        ];
+        const NIGHT_BASS = [
+          110.00, 110.00, 0, 110.00, 130.81, 0, 123.47, 0,
+          98.00, 98.00, 0, 98.00, 82.41, 0, 98.00, 0,
+          110.00, 110.00, 0, 110.00, 146.83, 0, 130.81, 0,
+          110.00, 0, 98.00, 0, 82.41, 0, 82.41, 0
+        ];
+
+        function ensure() {
+          if (muted) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+          }
+          if (ctx.state === 'suspended') ctx.resume();
+          return ctx;
+        }
+
+        function tone(freq, dur, type = 'sine', gainVal = 0.12, delay = 0) {
+          const c = ensure();
+          if (!c || freq <= 0) return;
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(g);
+          g.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        function stepBgm() {
+          if (muted || !bgmEnabled || bgmMode === 'none') return;
+          if (!state || state.mode === 'paused' || state.mode === 'start' || state.mode === 'gameover') return;
+          const lead = bgmMode === 'night' ? NIGHT_LEAD : DAY_LEAD;
+          const bass = bgmMode === 'night' ? NIGHT_BASS : DAY_BASS;
+          const idx = bgmStep % lead.length;
+          if (lead[idx] > 0) {
+            tone(lead[idx], bgmMode === 'night' ? 0.14 : 0.18, bgmMode === 'night' ? 'square' : 'triangle', bgmMode === 'night' ? 0.032 : 0.045, 0);
+          }
+          if (bass[idx] > 0) {
+            tone(bass[idx], 0.18, 'triangle', bgmMode === 'night' ? 0.055 : 0.045, 0);
+          }
+          bgmStep = (bgmStep + 1) % lead.length;
+        }
+
+        function startBgmLoop() {
+          if (bgmTimer) clearInterval(bgmTimer);
+          bgmTimer = setInterval(stepBgm, 195);
+        }
+
+        return {
+          unlock: () => { ensure(); startBgmLoop(); },
+          setBgmMode: (mode) => {
+            if (bgmMode !== mode) { bgmMode = mode; bgmStep = 0; }
+          },
+          isBgmEnabled: () => bgmEnabled,
+          toggleBgm: () => { bgmEnabled = !bgmEnabled; return bgmEnabled; },
+          isMuted: () => muted,
+          toggleMute: () => { muted = !muted; return muted; },
+          ding: () => {
+            tone(1318.5, 0.11, 'triangle', 0.14, 0);
+            tone(1760, 0.22, 'sine', 0.14, 0.08);
+          },
+          crate: () => {
+            tone(180, 0.09, 'square', 0.07, 0);
+            tone(240, 0.09, 'triangle', 0.08, 0.04);
+          },
+          restock: () => {
+            tone(330, 0.07, 'triangle', 0.09, 0);
+            tone(440, 0.09, 'triangle', 0.09, 0.05);
+          },
+          shutter: () => {
+            tone(120, 0.25, 'sawtooth', 0.08, 0);
+            tone(82, 0.35, 'triangle', 0.11, 0.12);
+          },
+          pickTick: (nowMs) => {
+            if (nowMs - lastTick < 180) return;
+            lastTick = nowMs;
+            tone(920, 0.03, 'square', 0.04, 0);
+          },
+          unlockLoot: () => {
+            tone(587.3, 0.09, 'triangle', 0.12, 0);
+            tone(880, 0.12, 'triangle', 0.12, 0.08);
+            tone(1174.6, 0.2, 'sine', 0.14, 0.16);
+          },
+          heartbeat: (nowMs, suspicion) => {
+            const interval = Math.max(240, 720 - suspicion * 4.5);
+            if (nowMs - lastHeartbeat < interval) return;
+            lastHeartbeat = nowMs;
+            tone(62, 0.11, 'sine', 0.12 + suspicion * 0.001, 0);
+          },
+          caught: () => {
+            tone(220, 0.18, 'sawtooth', 0.14, 0);
+            tone(155, 0.35, 'sawtooth', 0.16, 0.14);
+          },
+          pawn: () => {
+            tone(523.25, 0.1, 'triangle', 0.12, 0);
+            tone(659.25, 0.1, 'triangle', 0.12, 0.09);
+            tone(783.99, 0.12, 'triangle', 0.12, 0.18);
+            tone(1046.5, 0.26, 'sine', 0.15, 0.27);
+          },
+          coin: () => {
+            tone(1568, 0.06, 'sine', 0.12, 0);
+            tone(2093, 0.14, 'sine', 0.1, 0.05);
+          },
+          powerDown: () => {
+            tone(240, 0.18, 'sawtooth', 0.1, 0);
+            tone(110, 0.32, 'triangle', 0.12, 0.1);
+          },
+          error: () => {
+            tone(165, 0.14, 'square', 0.08, 0);
+          }
+        };
+      })();
+
+      // ---------- DOM Elements ----------
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrap = document.getElementById('canvas-wrap');
+
+      const phasePill = document.getElementById('phase-pill');
+      const timerPill = document.getElementById('timer-pill');
+      const cashPill = document.getElementById('cash-pill');
+      const rentPill = document.getElementById('rent-pill');
+      const lootPill = document.getElementById('loot-pill');
+
+      const btnBgm = document.getElementById('btn-bgm');
+      const btnDecoy = document.getElementById('btn-decoy');
+      const btnShift = document.getElementById('btn-shift');
+      const btnMute = document.getElementById('btn-mute');
+      const btnPause = document.getElementById('btn-pause');
+
+      const startOverlay = document.getElementById('start-overlay');
+      const pauseOverlay = document.getElementById('pause-overlay');
+      const endOverlay = document.getElementById('end-overlay');
+      const bestRecordStart = document.getElementById('best-record-start');
+
+      const touchDecoy = document.getElementById('touch-decoy');
+      const touchShift = document.getElementById('touch-shift');
+      const touchInteract = document.getElementById('touch-interact');
+
+      // ---------- Storage ----------
+      function loadBest() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { days: 0, earned: 0 };
+      }
+      function saveBest(days, earned) {
+        const cur = loadBest();
+        const next = {
+          days: Math.max(cur.days || 0, days),
+          earned: Math.max(cur.earned || 0, earned)
+        };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (e) {}
+        return next;
+      }
+
+      function refreshBestBanner() {
+        const b = loadBest();
+        bestRecordStart.textContent = b.days > 0
+          ? ` 历史最佳：坚持 ${b.days} 天 · 累计收入 ¥${b.earned}`
+          : '七夜剧情：缓缴欠款、调查物证；经典生存：原版经济挑战。';
+      }
+      refreshBestBanner();
+
+      function loadAllSaves() {
+        try {
+          const raw = localStorage.getItem(SAVE_SLOTS_KEY) || localStorage.getItem('night_shift_store_saves_v1');
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return [null, null, null];
+      }
+      function writeAllSaves(slots) {
+        try { localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(slots)); } catch (e) {}
+      }
+      function buildSaveSnapshot() {
+        const d = new Date();
+        const ts = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return {
+          ts,
+          day: state.day,
+          cash: state.cash,
+          missedCustomerTip: !!state.missedCustomerTip,
+          totalEarned: state.totalEarned,
+          shelves: state.shelves.map(sh => ({ stock: sh.stock, unlocked: sh.unlocked })),
+          stash: state.stash.slice(),
+          safeBonus: state.safeBonus,
+          version: 2,
+          full: JSON.parse(JSON.stringify({...state, mode:state.mode==='paused'?state.prevMode:state.mode}))
+        };
+      }
+      function saveToSlot(idx, silent = false) {
+        if (!state || state.mode === 'start' || state.mode === 'gameover') return;
+        const slots = loadAllSaves();
+        slots[idx] = buildSaveSnapshot();
+        writeAllSaves(slots);
+        if (!silent) {
+          Sound.ding();
+          renderSaveSlots();
+        }
+      }
+      function loadFromSlot(idx) {
+        const slots = loadAllSaves();
+        const snap = slots[idx];
+        if (!snap) return;
+        if(snap.version===2 && snap.full){
+          storyClose(); state=JSON.parse(JSON.stringify(snap.full));if(!tradeAvailable())state.fence=null;storyResetInput();
+          startOverlay.classList.add('hidden');pauseOverlay.classList.add('hidden');endOverlay.classList.add('hidden');
+          document.getElementById('save-overlay').classList.add('hidden');
+          Sound.unlock();Sound.setBgmMode(state.mode==='night'?'night':'day');updateHUD();storyResumeScene();return;
+        }
+        Sound.unlock();
+        Sound.unlockLoot();
+        state = createInitialState();
+        state.day = snap.day;
+        state.cash = snap.cash;
+        state.missedCustomerTip = !!snap.missedCustomerTip;
+        state.totalEarned = snap.totalEarned || 0;
+        state.safeBonus = snap.safeBonus || 0;
+        state.stash = (snap.stash || []).slice();
+        if (snap.shelves) {
+          snap.shelves.forEach((sv, i) => {
+            if (state.shelves[i]) {
+              state.shelves[i].stock = sv.stock;
+              state.shelves[i].unlocked = !!sv.unlocked;
+            }
+          });
+        }
+        state.mode = 'day';
+        state.dayTimer = 45;
+        Sound.setBgmMode('day');
+        state.fence = arrivingFence();
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        document.getElementById('save-overlay').classList.add('hidden');
+        showBanner(` 已读取存档 ${idx + 1}`, `第 ${state.day} 天 · 现金 ¥${state.cash}`, '#e8c77b', 2.0);
+        saveToSlot(0, true);
+        updateHUD();
+      }
+      function renderSaveSlots() {
+        const list = document.getElementById('save-slots-list');
+        const slots = loadAllSaves();
+        const canSaveNow = state && state.mode !== 'start' && state.mode !== 'gameover';
+        list.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const sdata = slots[i];
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#181420;border:2px solid #4d425e;';
+          const info = document.createElement('div');
+          info.style.cssText = 'font-size:12px;line-height:1.4;';
+          if (sdata) {
+            const label = i === 0 ? '档位 1 (含自动存档)' : `档位 ${i + 1}`;
+            info.innerHTML = `<strong style="color:#e8c77b;">${label}</strong><br><span style="color:#d6cebf;">第 ${sdata.day} 天 · 现金 ¥${sdata.cash} · ${sdata.ts}</span>`;
+          } else {
+            info.innerHTML = `<strong style="color:#b5abc4;">档位 ${i + 1}</strong><br><span style="color:#786c8a;">[ 空存档 ]</span>`;
+          }
+          const btns = document.createElement('div');
+          btns.style.cssText = 'display:flex;gap:6px;';
+          if (canSaveNow) {
+            const bSave = document.createElement('button');
+            bSave.className = 'hud-btn';
+            bSave.textContent = '保存';
+            bSave.addEventListener('click', () => saveToSlot(i, false));
+            btns.appendChild(bSave);
+          }
+          if (sdata) {
+            const bLoad = document.createElement('button');
+            bLoad.className = 'hud-btn shift-btn';
+            bLoad.textContent = '读取';
+            bLoad.addEventListener('click', () => loadFromSlot(i));
+            btns.appendChild(bLoad);
+          }
+          row.appendChild(info);
+          row.appendChild(btns);
+          list.appendChild(row);
+        }
+      }
+
+      // ---------- Game State ----------
+      const keys = {};
+      const touchDir = { up: false, down: false, left: false, right: false };
+      let interactPressed = false;
+      let interactJustPressed = false;
+
+      let state = null;
+      let scale = 1;
+      let lastTime = 0;
+
+      function createInitialState() {
+        return {
+          mode: 'start', // start | day | shutter | night | banner | paused | gameover
+          prevMode: 'day',
+          day: 1,
+          cash: 60,
+          totalEarned: 0,
+          dayTimer: 45,
+          nightTimer: 50,
+          shutterProgress: 0,
+          bannerTimer: 0,
+          bannerTitle: '',
+          bannerSub: '',
+          bannerColor: '#fbbf24',
+          player: {
+            x: 190, y: 270, r: 15, speed: 215,
+            angle: 0, walkPhase: 0,
+            carryingCrate: false,
+            pickingTarget: null,
+            pickProgress: 0
+          },
+          shelves: [
+            { stock: 4, max: 5, x: 300, y: 145, w: 145, h: 44, name: '零食架', unlocked: true, unlockCost: 0, minP: 8, maxP: 15 },
+            { stock: 4, max: 5, x: 300, y: 265, w: 145, h: 44, name: '饮料架', unlocked: true, unlockCost: 0, minP: 8, maxP: 15 },
+            { stock: 3, max: 5, x: 515, y: 195, w: 46, h: 155, name: '日用品架', unlocked: true, unlockCost: 0, minP: 9, maxP: 16 },
+            { stock: 0, max: 5, x: 300, y: 385, w: 145, h: 44, name: '热食关东煮', unlocked: false, unlockCost: 45, minP: 14, maxP: 21 },
+            { stock: 0, max: 5, x: 515, y: 75, w: 46, h: 92, name: '杂志文创', unlocked: false, unlockCost: 65, minP: 16, maxP: 24 }
+          ],
+          customers: [],
+          spawnTimer: 1.5,
+          treasures: TREASURES.map(t => ({ ...t, looted: false })),
+          lootBag: [],
+          stash: [],
+          fence: null,
+          guards: [],
+          cameras: [],
+          ripples: [],
+          safeBonus: 0,
+          decoysLeft: 2,
+          decoyCooldown: 0,
+          breakerUsed: false,
+          blackoutTimer: 0,
+          alarmActive: false,
+          suspicion: 0,
+          floats: []
+        };
+      }
+
+      function nextRentFor(dayNum) {
+        return 40 + (dayNum - 1) * 15;
+      }
+
+      function addFloat(x, y, text, color = '#fde047') {
+        state.floats.push({ x, y, text, color, life: 1.35, maxLife: 1.35 });
+      }
+
+      function showBanner(title, sub, color, duration = 2.0) {
+        state.bannerTitle = title;
+        state.bannerSub = sub;
+        state.bannerColor = color;
+        state.bannerTimer = duration;
+      }
+
+      function tradeAvailable() {
+        return !hasStory() || state.day > 5 || (state.day === 5 && state.story.guests[5]);
+      }
+      function arrivingFence() {
+        if (!tradeAvailable() || !state.stash.length) return null;
+        return {x:ZONES.frontDoor.x, y:ZONES.frontDoor.y, tx:790, ty:385,
+          state:'entering', angle:-Math.PI/2, walkPhase:0, bubble:'带了货？过来交易'};
+      }
+      function startDay(dayNum) {
+        disguiseHolds.clear();
+        const rent = nextRentFor(dayNum);
+        if (state.cash < rent && !activeStory()) {
+          triggerGameOver();
+          return;
+        }
+        if(activeStory() && state.cash<rent){state.story.debt+=rent-state.cash;state.cash=0;}else state.cash -= rent;
+        state.day = dayNum;
+        state.mode = 'day';
+        Sound.setBgmMode('day');
+        state.dayTimer = 45;
+        state.customers = [];
+        state.spawnTimer = 1.2;
+        state.player.pickingTarget = null;
+        state.player.pickProgress = 0;
+        state.suspicion = 0;
+        state.lootBag = [];
+        state.safeBonus = 0;
+        state.alarmActive = false;
+        state.blackoutTimer = 0;
+        state.ripples = [];
+        state.fence = arrivingFence();
+        const stashNote = state.fence ? ' · 黑衣人今日会来收货！' : '';
+        showBanner(
+          ` 第 ${dayNum} 天清晨`,
+          activeStory()?`本晨应付 ¥${rent} · 现金 ¥${state.cash} · 累计缓缴 ¥${state.story.debt}`:`已自动扣除房租 ¥${rent}（剩余 ¥${state.cash}）${stashNote}`,
+          '#fbbf24',
+          2.4
+        );
+        updateHUD();
+        if(activeStory())storyDayStart();else saveToSlot(0,true);
+      }
+
+      function beginShutterTransition() {
+        if (storyUIOpen || state.mode !== 'day') return;
+        Sound.shutter();
+        state.mode = 'shutter';
+        state.shutterProgress = 0;
+        state.player.carryingCrate = false;
+        state.customers = [];
+        updateHUD();
+      }
+
+      function enterNight() {
+        state.mode = 'night';
+        Sound.setBgmMode('night');
+        state.nightTimer = Math.max(26, Math.round(28 + state.dayTimer * 0.65));
+        state.suspicion = 0;
+        state.lootBag = [];
+        state.decoysLeft = 2;
+        state.decoyCooldown = 0;
+        state.breakerUsed = false;
+        state.blackoutTimer = 0;
+        state.alarmActive = false;
+        state.ripples = [];
+        state.player.pickingTarget = null;
+        state.player.pickProgress = 0;
+        state.treasures = TREASURES.map(t => ({
+          ...t,
+          value: t.id === 'core' ? t.value + state.safeBonus : t.value,
+          looted: false
+        }));
+        state.cameras = state.day >= 2 ? [{
+          x: 928, y: 225, baseAngle: Math.PI, sweep: 0.75, speed: 0.9, range: 235, fov: 0.42, phase: 0
+        }] : [];
+
+        // Setup guards based on day difficulty curve
+        const speedBase = state.day <= 2 ? 95 : state.day <= 4 ? 122 : 132;
+        state.guards = [
+          {
+            x: PATROL_ROUTE_1[0].x, y: PATROL_ROUTE_1[0].y, r: 16,
+            route: PATROL_ROUTE_1, wp: 1, speed: speedBase, angle: 0,
+            fov: Math.PI / 3.2, range: 215, walkPhase: 0
+          }
+        ];
+        if (state.day >= 5) {
+          state.guards.push({
+            x: PATROL_ROUTE_2[0].x, y: PATROL_ROUTE_2[0].y, r: 16,
+            route: PATROL_ROUTE_2, wp: 1, speed: 120, angle: Math.PI / 2,
+            fov: Math.PI / 3.4, range: 200, walkPhase: 1.5
+          });
+        }
+        showBanner(' 卷帘门已落下', `夜晚窗口 ${state.nightTimer}s · 按 Space 可扔硬币引开保安${state.day===1?" · 按住 Shift 伪装":""}`, '#60a5fa', 2.4);
+        updateHUD();
+      }
+
+      function finishNightEscape() {
+        if(activeStory())state.story.stolen+=state.lootBag.length;
+        const lootSum = state.lootBag.reduce((s, item) => s + item.value, 0);
+        if (lootSum > 0) {
+          Sound.unlockLoot();
+          state.stash.push(...state.lootBag);
+          state.lootBag = [];
+          addFloat(state.player.x, state.player.y - 24, `赃物入暗仓 (¥${lootSum})`, '#f9a8d4');
+        } else {
+          Sound.restock();
+        }
+        if(!storyNightEnd(true))startDay(state.day + 1);
+      }
+
+      function triggerCaught(reason = '被保安抓个正着！') {
+        Sound.caught();
+        const fine = 15;
+        state.cash = Math.max(0, state.cash - fine);
+        state.lootBag = [];
+        addFloat(state.player.x, state.player.y - 24, `${reason} 赃物没收 -¥${fine}`, '#f87171');
+        if(!storyNightEnd(false))startDay(state.day + 1);
+      }
+
+      function triggerGameOver() {
+        state.mode = 'gameover';
+        const daysSurvived = Math.max(0, state.day - 1);
+        const best = saveBest(daysSurvived, state.totalEarned);
+        document.getElementById('end-title').textContent = '店铺倒闭';
+        document.getElementById('end-sub').textContent =
+          `第 ${state.day} 天清晨房租 ¥${nextRentFor(state.day)}，钱包仅剩 ¥${state.cash}，无法继续营业。`;
+        document.getElementById('stat-days').textContent = `${daysSurvived} 天`;
+        document.getElementById('stat-earned').textContent = `¥${state.totalEarned}`;
+        document.getElementById('stat-best').textContent = `${best.days} 天 / ¥${best.earned}`;
+        endOverlay.classList.remove('hidden');
+        updateHUD();
+      }
+
+      function updateHUD() {
+        if (!state) return;
+        storyHUD();
+        const isNight = state.mode === 'night' || state.mode === 'shutter';
+        phasePill.textContent = isNight ? ` 第 ${state.day} 天 · 夜晚` : ` 第 ${state.day} 天 · 白天`;
+        phasePill.className = `pill ${isNight ? 'night-mode' : 'day-mode'}`;
+
+        const t = isNight ? Math.ceil(state.nightTimer) : Math.ceil(state.dayTimer);
+        timerPill.textContent = ` ${Math.max(0, t)}s`;
+        cashPill.textContent = ` ¥${state.cash}`;
+        rentPill.textContent = ` 明晨房租 ¥${nextRentFor(state.day + 1)}`;
+
+        const lootVal = state.lootBag.reduce((s, i) => s + i.value, 0);
+        const stashVal = state.stash.reduce((s, i) => s + i.value, 0);
+        if (isNight) {
+          lootPill.classList.remove('hidden');
+          lootPill.textContent = ` 身上赃物 ¥${lootVal}`;
+        } else if (stashVal > 0) {
+          lootPill.classList.remove('hidden');
+          lootPill.textContent = ` 待销赃 ¥${stashVal}`;
+        } else {
+          lootPill.classList.add('hidden');
+        }
+
+        const nightShift = state.mode === 'night';
+        const canShift = state.mode === 'day' || nightShift;
+        const shiftLabel = disguised() ? '伪装中' : '按住伪装';
+        btnShift.textContent = nightShift ? shiftLabel : 'Shift 打烊入夜';
+        btnShift.dataset.short = nightShift ? shiftLabel : '打烊';
+        btnShift.title = nightShift ? '按住 Shift 伪装，松开后可互动' : '按下 Shift 打烊入夜';
+        touchShift.innerHTML = nightShift ? shiftLabel : '打烊<br>入夜';
+        touchInteract.disabled = disguised();
+        btnShift.disabled = !canShift;
+        touchShift.disabled = !canShift;
+        if (state.mode === 'night') {
+          btnDecoy.classList.remove('hidden');
+          btnDecoy.textContent = ` Space 诱饵 (${state.decoysLeft})`;
+          btnDecoy.disabled = disguised() || state.decoysLeft <= 0 || state.decoyCooldown > 0;
+          touchDecoy.style.display = 'flex';
+          touchDecoy.innerHTML = `诱饵<br>${state.decoysLeft}`;
+          touchDecoy.disabled = disguised() || state.decoysLeft <= 0 || state.decoyCooldown > 0;
+        } else {
+          btnDecoy.classList.add('hidden');
+          touchDecoy.style.display = 'none';
+        }
+      }
+
+      // ---------- Geometry & Collision ----------
+      function circleRectCollide(cx, cy, cr, r) {
+        const nx = Math.max(r.x, Math.min(cx, r.x + r.w));
+        const ny = Math.max(r.y, Math.min(cy, r.y + r.h));
+        const dx = cx - nx;
+        const dy = cy - ny;
+        return dx * dx + dy * dy < cr * cr;
+      }
+
+      function isObstacleActive(ob) {
+        if (ob.type === 'shelf' && state && state.shelves[ob.shelfIdx]) {
+          return state.shelves[ob.shelfIdx].unlocked;
+        }
+        return true;
+      }
+
+      function moveWithCollisions(ent, dx, dy) {
+        const wasStuck = OBSTACLES.some(ob => isObstacleActive(ob) && circleRectCollide(ent.x, ent.y, ent.r, ob));
+        ent.x += dx;
+        if (!wasStuck) {
+          for (const ob of OBSTACLES) {
+            if (isObstacleActive(ob) && circleRectCollide(ent.x, ent.y, ent.r, ob)) {
+              ent.x -= dx;
+              break;
+            }
+          }
+        }
+        ent.y += dy;
+        if (!wasStuck) {
+          for (const ob of OBSTACLES) {
+            if (isObstacleActive(ob) && circleRectCollide(ent.x, ent.y, ent.r, ob)) {
+              ent.y -= dy;
+              break;
+            }
+          }
+        }
+      }
+
+      function dist(ax, ay, bx, by) {
+        return Math.hypot(ax - bx, ay - by);
+      }
+
+      function nearRect(px, py, r, pad = 28) {
+        return px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
+      }
+
+      // Ray-AABB intersection for flashlight occlusion
+      function rayRectDist(ox, oy, dx, dy, r) {
+        const invX = dx !== 0 ? 1 / dx : 1e9;
+        const invY = dy !== 0 ? 1 / dy : 1e9;
+        const t1 = (r.x - ox) * invX;
+        const t2 = (r.x + r.w - ox) * invX;
+        const t3 = (r.y - oy) * invY;
+        const t4 = (r.y + r.h - oy) * invY;
+        const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+        const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+        if (tmax < 0 || tmin > tmax) return Infinity;
+        return tmin > 0 ? tmin : tmax;
+      }
+
+      function castRay(ox, oy, angle, maxDist) {
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        let best = maxDist;
+        for (const ob of OBSTACLES) {
+          if (!isObstacleActive(ob)) continue;
+          const d = rayRectDist(ox, oy, dx, dy, ob);
+          if (d < best) best = d;
+        }
+        return { x: ox + dx * best, y: oy + dy * best, dist: best };
+      }
+
+      function isPlayerInGuardBeam(g) {
+        const px = state.player.x;
+        const py = state.player.y;
+        const d = dist(g.x, g.y, px, py);
+        if (d > g.range) return false;
+        const angToPlayer = Math.atan2(py - g.y, px - g.x);
+        let diff = angToPlayer - g.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > g.fov * 0.5) return false;
+        const ray = castRay(g.x, g.y, angToPlayer, g.range);
+        return ray.dist >= d - 6;
+      }
+
+      // ---------- Day & Night Updates ----------
+      function spawnCustomer() {
+        const unlocked = state.shelves.filter(s => s.unlocked);
+        const stocked = unlocked.filter(s => s.stock > 0);
+        const targetShelf = stocked.length > 0
+          ? stocked[Math.floor(Math.random() * stocked.length)]
+          : unlocked[Math.floor(Math.random() * unlocked.length)];
+        const price = targetShelf.minP + Math.floor(Math.random() * (targetShelf.maxP - targetShelf.minP + 1));
+        state.customers.push({
+          x: ZONES.frontDoor.x + (Math.random() * 20 - 10),
+          y: ZONES.frontDoor.y,
+          state: 'to_shelf',
+          shelfIdx: state.shelves.indexOf(targetShelf),
+          patience: 14,
+          maxPatience: 14,
+          price,
+          sayText: Math.random() < 0.72 ? CUSTOMER_LINES[Math.floor(Math.random() * CUSTOMER_LINES.length)] : '',
+          sayTimer: 3.8,
+          angle: -Math.PI / 2,
+          walkPhase: Math.random() * 6,
+          hairStyle: Math.floor(Math.random() * 3),
+          hairColor: ['#292524', '#78350f', '#d97706', '#475569'][Math.floor(Math.random() * 4)],
+          color: ['#b8637a', '#4a7fa3', '#7c6ba3', '#4e8f70'][Math.floor(Math.random() * 4)]
+        });
+      }
+
+      function updateCustomers(dt) {
+        state.spawnTimer -= dt;
+        const spawnInterval = state.day <= 2 ? 4.4 : state.day <= 4 ? 3.1 : 2.2;
+        if (state.spawnTimer <= 0 && state.customers.length < 7) {
+          spawnCustomer();
+          state.spawnTimer = spawnInterval;
+        }
+
+        const queueList = state.customers.filter(c => c.state === 'waiting');
+
+        // Update Man in Black Fence NPC
+        if (state.fence) {
+          const f = state.fence;
+          if (f.state === 'entering') {
+            const d = dist(f.x, f.y, f.tx, f.ty);
+            if (d < 8) {
+              f.state = 'waiting';
+              f.angle = Math.PI;
+            } else {
+              const vx = (f.tx - f.x) / d, vy = (f.ty - f.y) / d;
+              f.x += vx * 125 * dt; f.y += vy * 125 * dt;
+              f.angle = Math.atan2(vy, vx); f.walkPhase += dt * 10;
+            }
+          } else if (f.state === 'leaving') {
+            const d = dist(f.x, f.y, ZONES.frontDoor.x, ZONES.frontDoor.y + 20);
+            if (d < 12) {
+              state.fence = null;
+            } else {
+              const vx = (ZONES.frontDoor.x - f.x) / d, vy = (ZONES.frontDoor.y + 20 - f.y) / d;
+              f.x += vx * 130 * dt; f.y += vy * 130 * dt;
+              f.angle = Math.atan2(vy, vx); f.walkPhase += dt * 10;
+            }
+          }
+        }
+
+        for (let i = state.customers.length - 1; i >= 0; i--) {
+          const c = state.customers[i];
+          if (c.sayTimer > 0) c.sayTimer = Math.max(0, c.sayTimer - dt);
+          const speed = 105;
+
+          if (c.state === 'to_shelf') {
+            const sh = state.shelves[c.shelfIdx];
+            const tx = sh.x + sh.w * 0.5;
+            const ty = sh.y + sh.h + 22;
+            const d = dist(c.x, c.y, tx, ty);
+            if (d < 8) {
+              if (sh.stock > 0) {
+                sh.stock -= 1;
+                c.state = 'to_queue';
+              } else {
+                addFloat(c.x, c.y - 16, '货架空了!', '#fca5a5');
+                c.state = 'leaving';
+              }
+            } else {
+              const vx = (tx - c.x) / d, vy = (ty - c.y) / d;
+              c.x += vx * speed * dt;
+              c.y += vy * speed * dt;
+              c.angle = Math.atan2(vy, vx);
+              c.walkPhase += dt * 10;
+            }
+          } else if (c.state === 'to_queue') {
+            const qIdx = queueList.length;
+            const tx = 140 + qIdx * 28;
+            const ty = 428;
+            const d = dist(c.x, c.y, tx, ty);
+            if (d < 8) {
+              c.state = 'waiting';
+              queueList.push(c);
+            } else {
+              const vx = (tx - c.x) / d, vy = (ty - c.y) / d;
+              c.x += vx * speed * dt;
+              c.y += vy * speed * dt;
+              c.angle = Math.atan2(vy, vx);
+              c.walkPhase += dt * 10;
+            }
+          } else if (c.state === 'waiting') {
+            const myIdx = queueList.indexOf(c);
+            const tx = 140 + Math.max(0, myIdx) * 28;
+            const ty = 428;
+            c.x += (tx - c.x) * Math.min(1, dt * 6);
+            c.y += (ty - c.y) * Math.min(1, dt * 6);
+            c.patience -= dt;
+            if (c.patience <= 0) {
+              addFloat(c.x, c.y - 16, '等太久走了!', '#f87171');
+              if (state.day === 1 && !hintsDisabled && !state.missedCustomerTip) {
+                state.missedCustomerTip = true;
+                showBanner('顾客等太久会离开', '看见头顶的 ！ 就走近顾客，或到收银台后按 E 结账。', '#ffdb90', 5);
+              }
+              c.state = 'leaving';
+            }
+          } else if (c.state === 'leaving') {
+            const tx = ZONES.frontDoor.x;
+            const ty = ZONES.frontDoor.y + 20;
+            const d = dist(c.x, c.y, tx, ty);
+            if (d < 12) {
+              state.customers.splice(i, 1);
+            } else {
+              const vx = (tx - c.x) / d, vy = (ty - c.y) / d;
+              c.x += vx * speed * 1.15 * dt;
+              c.y += vy * speed * 1.15 * dt;
+              c.angle = Math.atan2(vy, vx);
+              c.walkPhase += dt * 11;
+            }
+          }
+        }
+      }
+
+      function checkoutCustomer() {
+        const p = state.player;
+        const atCounter = nearRect(p.x, p.y, ZONES.counterInteract, 24);
+        return state.customers.find(c => c.state === 'waiting' &&
+          (atCounter || dist(p.x, p.y, c.x, c.y) < 46));
+      }
+
+      function handleDayInteract() {
+        const p = state.player;
+        if(activeStory() && STORY_DAYS[state.day]?.guest && !state.story.guests[state.day] && dist(p.x,p.y,190,218)<48){storyGuest();return;}
+        // 1. Checkout counter
+        {
+          const waiting = checkoutCustomer();
+          if (waiting) {
+            Sound.ding();
+            state.cash += waiting.price;
+            state.totalEarned += waiting.price;
+            if(activeStory())state.story.sales++;
+            state.safeBonus += 4;
+            waiting.state = 'leaving';
+            addFloat(p.x, p.y - 24, `+¥${waiting.price} (保险箱+¥4)`, '#86efac');
+            updateHUD();
+            return;
+          }
+        }
+        // 2. Warehouse pickup crate
+        if (nearRect(p.x, p.y, ZONES.warehouse, 18)) {
+          if (!p.carryingCrate) {
+            if (state.cash >= 5) {
+              state.cash -= 5;
+              p.carryingCrate = true;
+              Sound.crate();
+              addFloat(p.x, p.y - 24, '进货 -¥5', '#fde68a');
+              updateHUD();
+            } else {
+              Sound.error();
+              addFloat(p.x, p.y - 24, '现金不足 ¥5', '#f87171');
+            }
+            return;
+          }
+        }
+        // 3. Man in Black Fence trade
+        if (state.fence && state.fence.state === 'waiting' && dist(p.x, p.y, state.fence.x, state.fence.y) < 46) {
+          if (state.stash.length > 0) {
+            const sum = state.stash.reduce((acc, it) => acc + it.value, 0);
+            state.cash += sum;
+            state.totalEarned += sum;
+            state.stash = [];
+            Sound.pawn();
+            state.fence.bubble = '货不错，拿好钱，别声张。';
+            state.fence.state = 'leaving';
+            addFloat(state.fence.x, state.fence.y - 24, `黑市成交 +¥${sum}`, '#f9a8d4');
+            updateHUD();
+            return;
+          }
+        }
+        // 4. Restock unlocked shelf OR unlock expandable shelf
+        for (const sh of state.shelves) {
+          if (!sh.unlocked && nearRect(p.x, p.y, sh, 28)) {
+            if (state.cash >= sh.unlockCost) {
+              state.cash -= sh.unlockCost;
+              sh.unlocked = true;
+              sh.stock = 3;
+              // Push player & customers clear of newly solid shelf so nobody gets stuck
+              const pushOut = (ent, rad) => {
+                if (!circleRectCollide(ent.x, ent.y, rad, sh)) return;
+                const dTop = Math.abs(ent.y - sh.y);
+                const dBot = Math.abs(ent.y - (sh.y + sh.h));
+                const dLeft = Math.abs(ent.x - sh.x);
+                const dRight = Math.abs(ent.x - (sh.x + sh.w));
+                const m = Math.min(dTop, dBot, dLeft, dRight);
+                if (m === dTop) ent.y = sh.y - rad - 3;
+                else if (m === dBot) ent.y = sh.y + sh.h + rad + 3;
+                else if (m === dLeft) ent.x = sh.x - rad - 3;
+                else ent.x = sh.x + sh.w + rad + 3;
+              };
+              pushOut(p, p.r);
+              for (const c of state.customers) pushOut(c, 12);
+              Sound.unlockLoot();
+              addFloat(sh.x + sh.w / 2, sh.y - 10, `扩建「${sh.name}」!`, '#86efac');
+              updateHUD();
+            } else {
+              Sound.error();
+              addFloat(sh.x + sh.w / 2, sh.y - 10, `扩建需 ¥${sh.unlockCost}`, '#f87171');
+            }
+            return;
+          }
+          if (p.carryingCrate && sh.unlocked && nearRect(p.x, p.y, sh, 28) && sh.stock < sh.max) {
+            sh.stock = Math.min(sh.max, sh.stock + 3);
+            p.carryingCrate = false;
+            Sound.restock();
+            addFloat(sh.x + sh.w / 2, sh.y - 10, '补货完成!', '#bae6fd');
+            return;
+          }
+        }
+      }
+
+      // Keep held inputs out of saves. Both Shift keys and touch can overlap.
+      const disguiseHolds = new Set();
+      function disguised() {
+        return state?.mode === 'night' && disguiseHolds.size > 0;
+      }
+      function holdUniform(source) {
+        if (state?.mode !== 'night' || storyUIOpen) return;
+        disguiseHolds.add(source);
+        interactPressed = interactJustPressed = false;
+        state.player.pickingTarget = null;
+        state.player.pickProgress = 0;
+        if (state.story) state.story.clueProgress = 0;
+        updateHUD();
+      }
+      function releaseUniform(source) {
+        if (disguiseHolds.delete(source)) updateHUD();
+      }
+      function throwDecoy() {
+        if (disguised()) return;
+        if (!state || state.mode !== 'night') return;
+        if (state.decoysLeft <= 0 || state.decoyCooldown > 0) return;
+        const p = state.player;
+        const tx = Math.max(48, Math.min(WORLD_W - 48, p.x + Math.cos(p.angle) * 52));
+        const ty = Math.max(48, Math.min(WORLD_H - 48, p.y + Math.sin(p.angle) * 52));
+        state.decoysLeft -= 1;
+        state.decoyCooldown = 3.5;
+        Sound.coin();
+        state.ripples.push({ x: tx, y: ty, r: 6, maxR: 150, life: 1.0 });
+        addFloat(tx, ty - 14, '叮当!', '#e879f9');
+
+        // Alert nearest guard within 340px
+        let bestG = null, bestD = 340;
+        for (const g of state.guards) {
+          const d = dist(g.x, g.y, tx, ty);
+          if (d < bestD) { bestD = d; bestG = g; }
+        }
+        if (bestG) {
+          bestG.investigate = { x: tx, y: ty, wait: 3.4 };
+        }
+        updateHUD();
+      }
+
+      function updateNight(dt, nowMs) {
+        const p = state.player;
+        if (state.decoyCooldown > 0) {
+          state.decoyCooldown = Math.max(0, state.decoyCooldown - dt);
+          if (state.decoyCooldown === 0) updateHUD();
+        }
+        if (state.blackoutTimer > 0) {
+          state.blackoutTimer = Math.max(0, state.blackoutTimer - dt);
+        }
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          state.ripples[i].r += 160 * dt;
+          state.ripples[i].life -= dt;
+          if (state.ripples[i].life <= 0) state.ripples.splice(i, 1);
+        }
+
+        // Guard patrol, investigation, blackout stun & detection
+        let seen = false;
+        const speedMult = state.alarmActive ? 1.18 : 1.0;
+        for (const g of state.guards) {
+          if (g.confusedTimer > 0) {
+            g.confusedTimer = Math.max(0, g.confusedTimer - dt);
+            g.angle += dt * 3.5;
+          } else if (g.investigate) {
+            const d = dist(g.x, g.y, g.investigate.x, g.investigate.y);
+            if (d > 14) {
+              const vx = (g.investigate.x - g.x) / d;
+              const vy = (g.investigate.y - g.y) / d;
+              g.x += vx * g.speed * 0.9 * dt;
+              g.y += vy * g.speed * 0.9 * dt;
+              g.walkPhase = (g.walkPhase || 0) + dt * 8;
+              g.angle = Math.atan2(vy, vx);
+            } else {
+              g.investigate.wait -= dt;
+              g.angle += dt * 1.8;
+              if (g.investigate.wait <= 0) g.investigate = null;
+            }
+          } else {
+            const target = g.route[g.wp];
+            const d = dist(g.x, g.y, target.x, target.y);
+            if (d < 6) {
+              g.wp = (g.wp + 1) % g.route.length;
+            } else {
+              const vx = (target.x - g.x) / d;
+              const vy = (target.y - g.y) / d;
+              g.x += vx * g.speed * speedMult * dt;
+              g.y += vy * g.speed * speedMult * dt;
+              g.walkPhase = (g.walkPhase || 0) + dt * 8;
+              const desiredAngle = Math.atan2(vy, vx);
+              let diff = desiredAngle - g.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              g.angle += diff * Math.min(1, dt * 8);
+            }
+          }
+          if (dist(g.x, g.y, p.x, p.y) < g.r + p.r - 2) {
+            triggerCaught('撞上保安！');
+            return;
+          }
+          if (!disguised() && !g.confusedTimer && isPlayerInGuardBeam(g)) seen = true;
+        }
+
+        // Security Camera sweep (disabled during blackout)
+        if (state.blackoutTimer <= 0) {
+          for (const cam of state.cameras) {
+            cam.phase += dt * cam.speed;
+            cam.angle = cam.baseAngle + Math.sin(cam.phase) * cam.sweep;
+            if (isPlayerInGuardBeam(cam)) seen = true;
+          }
+        }
+
+        if (seen) {
+          state.suspicion = Math.min(100, state.suspicion + 65 * dt);
+          Sound.heartbeat(nowMs, state.suspicion);
+          if (state.suspicion >= 100) {
+            triggerCaught('手电照满警觉！');
+            return;
+          }
+        } else {
+          state.suspicion = Math.max(0, state.suspicion - 24 * dt);
+        }
+
+        if(disguised() || storyNightTick(dt))return;
+
+        // Breaker box trip (once per night)
+        if (!state.breakerUsed && nearRect(p.x, p.y, ZONES.breaker, 24) && interactJustPressed) {
+          state.breakerUsed = true;
+          state.blackoutTimer = 6.0;
+          Sound.powerDown();
+          for (const g of state.guards) g.confusedTimer = 3.2;
+          addFloat(ZONES.breaker.x + 20, ZONES.breaker.y + 34, '拉闸断电 6s!', '#38bdf8');
+          showBanner(' 便利店断电！', '监控已瘫痪 6 秒，保安陷入混乱！', '#38bdf8', 1.8);
+          return;
+        }
+
+        // Back door extraction
+        if (nearRect(p.x, p.y, ZONES.backDoor, 12) && interactJustPressed) {
+          finishNightEscape();
+          return;
+        }
+
+        // Hold E to lockpick nearby unlooted treasure
+        let targetTreasure = null;
+        for (const tr of state.treasures) {
+          if (!tr.looted && nearRect(p.x, p.y, tr, 28)) {
+            targetTreasure = tr;
+            break;
+          }
+        }
+
+        if (interactPressed && targetTreasure) {
+          p.pickingTarget = targetTreasure;
+          p.pickProgress += dt;
+          Sound.pickTick(nowMs);
+          if (p.pickProgress >= targetTreasure.pickTime) {
+            targetTreasure.looted = true;
+            state.lootBag.push({ name: targetTreasure.name, value: targetTreasure.value });
+            Sound.unlockLoot();
+            addFloat(targetTreasure.x + 30, targetTreasure.y - 10, `得手 ${targetTreasure.name} (¥${targetTreasure.value})`, '#f9a8d4');
+            if (targetTreasure.id === 'core') {
+              state.alarmActive = true;
+              showBanner(' 星核已失窃！', '保安加速巡逻中，速从右下后门撤离！', '#f472b6', 2.2);
+            }
+            p.pickingTarget = null;
+            p.pickProgress = 0;
+            updateHUD();
+          }
+        } else {
+          p.pickingTarget = null;
+          p.pickProgress = 0;
+        }
+      }
+
+      function update(dt, nowMs) {
+        if (!state || storyUIOpen || state.mode === 'epilogue' || state.mode === 'start' || state.mode === 'paused' || state.mode === 'gameover') {
+          interactJustPressed = false;
+          return;
+        }
+
+        if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+
+        // Floats
+        for (let i = state.floats.length - 1; i >= 0; i--) {
+          state.floats[i].y -= 26 * dt;
+          state.floats[i].life -= dt;
+          if (state.floats[i].life <= 0) state.floats.splice(i, 1);
+        }
+
+        if (state.mode === 'shutter') {
+          state.shutterProgress += dt * 1.9;
+          if (state.shutterProgress >= 1) {
+            enterNight();
+          }
+          interactJustPressed = false;
+          return;
+        }
+
+        // Player movement (locked while lockpicking)
+        const p = state.player;
+        if (!p.pickingTarget) {
+          let mx = 0, my = 0;
+          if (keys['KeyW'] || keys['ArrowUp'] || touchDir.up) my -= 1;
+          if (keys['KeyS'] || keys['ArrowDown'] || touchDir.down) my += 1;
+          if (keys['KeyA'] || keys['ArrowLeft'] || touchDir.left) mx -= 1;
+          if (keys['KeyD'] || keys['ArrowRight'] || touchDir.right) mx += 1;
+          if (mx !== 0 || my !== 0) {
+            const len = Math.hypot(mx, my);
+            const vx = mx / len, vy = my / len;
+            moveWithCollisions(p, vx * p.speed * dt, vy * p.speed * dt);
+            p.angle = Math.atan2(vy, vx);
+            p.walkPhase += dt * 13;
+          }
+        }
+
+        if (state.mode === 'day') {
+          const prevSec = Math.ceil(state.dayTimer);
+          state.dayTimer -= dt;
+          if (Math.ceil(state.dayTimer) !== prevSec) updateHUD();
+          updateCustomers(dt);
+          if (interactJustPressed) handleDayInteract();
+          if (state.dayTimer <= 0 && !storyUIOpen) beginShutterTransition();
+        } else if (state.mode === 'night') {
+          const prevSec = Math.ceil(state.nightTimer);
+          state.nightTimer -= dt;
+          if (Math.ceil(state.nightTimer) !== prevSec) updateHUD();
+          updateNight(dt, nowMs);
+          if (state.mode === 'night' && state.nightTimer <= 0) {
+            triggerCaught('天亮未撤离！');
+          }
+        }
+
+        interactJustPressed = false;
+      }
+
+      // ---------- Rendering ----------
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      // ---------- RPG Maker 16x16 Pixel-Art Sprite Engine ----------
+const PIXEL_SPRITES = {
+  clerk: [
+    "..........HHHHHH........",
+    ".........HHHHHHHH.......",
+    ".......HHQQQQQHHHH......",
+    "......HQQHHHHHHHHH......",
+    "......HHHHHSSSSHHHH.....",
+    ".....HHHHHSSSSSSNHH.....",
+    "......HHSHHSSSHHSNH.....",
+    "......HHSIESSSIESNH.....",
+    "......HHSEESNSEENNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    "......OCLANNNNNCCCO.....",
+    ".....OLLAAAAAACAACCC....",
+    "....OLCCAACAAACAACCC....",
+    "....OLCCAACCACCAACCC....",
+    "...OCCCDAAAAAAAAACCCC...",
+    "...OCCCDAAAAAAAAACCCC...",
+    "...OOCCDAALLLLLAACCCC...",
+    "...SSSODAADDDDDAACOSSS..",
+    "..OSSSCDAADDDDDAACOSSS..",
+    "..OSNNCDAAAAAAAAACCSNN..",
+    "...ONNCCAAAAAAAAACCONN..",
+    "....OOOOAAAAAAAAAOOOO...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  thief: [
+    ".........CCCCCCC........",
+    "........CCCCCCCCC.......",
+    "......CCLLLLLLCCCCC.....",
+    "......CCCCCCCCCCCCC.....",
+    ".....DDDDDDDDDDDDDDD....",
+    ".....DDDDDDDDDDDDDDD....",
+    "......DDSHHSSSHHSNH.....",
+    "......DDSIESSSIESNH.....",
+    "......DDSEESNSEENNH.....",
+    "......DDMMMMMMMMMHH.....",
+    "......DDMMMMMMMMMH......",
+    "......DDMMMMMMMMM.......",
+    ".......DDHHHHNHHDO......",
+    "......ODDDDDDDDDDCO.....",
+    ".....OLDDDDDDDDDDCCC....",
+    "....OLCDDDDDDDDDDCCC....",
+    "....OLCCCDDDDDCCCCCC....",
+    "...OCCCDCCCDCCCCCCCCC...",
+    "...OCCCDCCCCCCCCCCCCC...",
+    "...OOCCDCCCCCCCCCCCCC...",
+    "...SSSODCCLLLLLCCCOSSS..",
+    "..OSSSCDCCCCCCCCCCOSSS..",
+    "..OSNNCDDDDDCCCCCCCSNN..",
+    "...ONNCCCCCCCCCCCCCONN..",
+    "....OOOOOOOOOOOOOOOOO...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  guard: [
+    ".........GGGGGGG........",
+    "........GGGGGGGGG.......",
+    "......GGLLLLYYGGGGG.....",
+    "......GGGGGGYYGGGGG.....",
+    ".....DDDDDDDYYDDDDDD....",
+    ".....DDDDDDDDDDDDDDD....",
+    "......HNSHHSSSHHSNH.....",
+    "......HHSIESSSIESNH.....",
+    "......HHSEESNSEENNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    ".....OCCLANNNNNCCCOO....",
+    "....OCLLCCAAAACCCCCCO...",
+    "..OCCLCCCCCADACCCCCCO...",
+    "..OCCLCCYYCCDCAAAACCO...",
+    ".OCCCCCDYYCCDCAAAACCCO..",
+    ".OCCCCCDCCCCDCCCCCCCCOYY",
+    ".OOCCCODCCCCDCCCCCMMMMYY",
+    ".SSSOOODCCCCDCCCCCMMMMYY",
+    "OSSSOOCDCCCCDCCCCCMMMMYY",
+    "OSNNOOCDDDDDDCCCCCCSNNO.",
+    "..NNOOBBBBBYYYBBBBCONN..",
+    "....OOBBBBBBBBBBBBOOO...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  fence: [
+    "........TTTTTTTT........",
+    "........TTTTTTTTT.......",
+    ".......TTTTTTTTTTH......",
+    "......HTTTTTTTTTTT......",
+    "....BBBBBBBBBBBBBBBBB...",
+    ".....HHHHHSSSSSSNHH.....",
+    "......HHSHHSSSHHSNH.....",
+    "......HHMLLMMMMMMNH.....",
+    "......HHMMMMMMMMMNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    "......ODLANNNNNCLCO.....",
+    ".....OLDDDDAAALLLCCC....",
+    "....OLCCDDDAAALLCCCC....",
+    "....OLCCDDDDALLLCCCC....",
+    "...OCCCDCDDDCLLCCCCCC...",
+    "...OCCCDCCDDLLCCCCCCC...",
+    "...OOCCDCCCDDCCCCCCCC...",
+    "...SSSODCCCCDCCCCCOSSS..",
+    "..OSSSODCCCCDCCCDDOSSS..",
+    "..OSNNODCCCCDCCDCCOSNN..",
+    "...ONNCDCCCDCCCCCCOONN..",
+    "....O.CDCCCDCCCCCCC.O...",
+    ".....OCDDDDDCCCCCCCO....",
+    ".....OCCCCCDCCCCCCCO....",
+    ".....OOOOOOOOOOOOOOO....",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  sister: [
+    "........................",
+    ".........HHHHHHH........",
+    ".......HHQQQQQHHHH......",
+    "......HQQHHHHHHHHH......",
+    "......HHHHHSSSSHHHH.....",
+    ".....HHHHHSSSSSSHHH.....",
+    "......HHHHHSSSHHHHH.....",
+    ".....HHHHIESSSIEHHH.....",
+    ".....HHHHEESNSEEHHH.....",
+    ".....HHHHSSSNSSSHHH.....",
+    ".....HHHHSSSNNNSHHH.....",
+    ".....HHHHHNNSNNHHHH.....",
+    ".....HHHAHHHHNHHHHHH....",
+    ".....HHHLANNNNNCHHHH....",
+    ".....HHHDDDAAALLHHHHH...",
+    "....OHCCDDDAAALLHHHHH...",
+    "....OLCCDDDDALLLHCCC....",
+    "...OCCCDCDDDCLLCCCCCC...",
+    "...OCCCDCCDDLLCCCCCCC...",
+    "...OOCCDCCCDDCCCCCCCC...",
+    "...SSSODCCCCDCCCCCOSSS..",
+    "..OSSSODCCCCDCCCDDOSSS..",
+    "..OSNNOAAAACDCCDCCOSNN..",
+    "...ONNCAAAADCCCCCCOONN..",
+    "....O.CDCCCDCCCCCCC.O...",
+    ".....OCDDDDDCCCCCCCO....",
+    ".....OCCCCCDCCCCCCCO....",
+    ".....OOOOOOOOOOOOOOO....",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  zhou: [
+    "........................",
+    ".........HHHHHHH........",
+    ".......HHQQQQQHHHH......",
+    "......HQQHHHHHHHHH......",
+    "......HHHHHSSSSHHHH.....",
+    ".....HQQHHSSSSSSNHH.....",
+    "......QQSHHSSSHHSNH.....",
+    "......QQSIESSSIESNH.....",
+    "......QQSEESNSEENNH.....",
+    "......HHNSSSNSSNNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    ".....OCCLANNNNNCCCOO....",
+    "....OCLLCCAAAACCCCCCO...",
+    "..OCCLCCCCCADACCCCCCO...",
+    "..OCCLCCCCCCYCAAAACCO...",
+    ".OCCCCCDCCCCDCAAAACCCO..",
+    ".OCCCCCDCCCCDCCCCCCCCO..",
+    ".OOCCCODCCCCYCCCCCCCCO..",
+    ".SSSOOODCCCCDCCCCCOSSS..",
+    "OSSSOOCDCCCCDCCCCCOSSSO.",
+    "OSNNOOCDDDDDYCCCCCCSNNO.",
+    "..NNOOCCCCCCDCCCCCCONN..",
+    "....OOOOOOOOOOOOOOOOO...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  courier: [
+    ".........CCCCCCC........",
+    "........CCCCCCCCC.......",
+    "......CCLLLLLLCCCCC.....",
+    "......CCCCCCCCCCCCC.....",
+    ".....DDDDDDDDDDDDDDDDD..",
+    ".....DDDDDDDDDDDDDDDDD..",
+    "......HNSHHSSSHHSNH.....",
+    "......HHSIESSSIESNH.....",
+    "......HHSEESNSEENNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    ".....OCTLANNNNNCCCOO....",
+    "....OCLLTCAAAACCCCCCO...",
+    "..OCCLCCCTCADACCCCCCO...",
+    "..OCCLCCCCTCDCAAAACCO...",
+    ".OCCCCCDCCCTDCAAAACCCO..",
+    ".OCCCCCDCCCCTCCCCCCCCO..",
+    ".OOCCCODCCCCDTCCCCCCCO..",
+    ".SSSOOODCCCCDCTTTTTTTS..",
+    "OSSSOOCDCCCCDCTYYYYYTSO.",
+    "OSNNOOCDDDDDDCTYYYYYTNO.",
+    "..NNOOCCCCCCDCTTTTTTTN..",
+    "....OOOOOOOOOOTTTTTTT...",
+    "......OPFPPPOPTTTTTTT...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  student: [
+    "........................",
+    ".........HHHHHHH........",
+    ".......HHQQQQQHHHH......",
+    "......HQQHHHHHHHHH......",
+    "......HHHHHSSSSHHHH.....",
+    ".....HHHHHSSSSSSNHH.....",
+    "......HHHHHSSSHHSNH.....",
+    ".....HHHMIEMMMIEMNH.....",
+    ".....HHHMEEMNMEEMNH.....",
+    ".....HHHMMMMNMMMMHH.....",
+    ".....HHHHSSSNNNSNH......",
+    ".....HHHHHNNSNNHH.......",
+    ".....HHHAHHHHNHHOO......",
+    ".....HHHAAAAAAAATCO.....",
+    ".....HHHCAAAAAATCCCC....",
+    "....OHCCCCAAAATCCCCC....",
+    "....OLCCCCCCACTCCCCC....",
+    "...OCCCDCCCCCTCCCCCCC...",
+    "...OCCCDCCCCTCCCCCCCC...",
+    "...OOCCDCCCTCCCCCCCCC...",
+    "...SSSODCCCTCCCCCCOSSS..",
+    "..OSSTTTTTTCCCCCCCOSSS..",
+    "..OSNTTYYTTDCCCCCCCSNN..",
+    "...ONTTTTTTCCCCCCCCONN..",
+    "....OTTTTTTOOOOOOOOOO...",
+    ".....TTTTTTPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  landlord: [
+    "........................",
+    "....HQQQHHHHHHHH........",
+    "....HQQHHQQQQQHHHH......",
+    "....HHHQQHHHHHHHHH......",
+    "....HHHHHHHSSSSHHHH.....",
+    "....HHHHHHSSSSSSNHH.....",
+    "......HHHHHSSSHHSNH.....",
+    ".....HHHHIESSSIESNH.....",
+    ".....HHHHEESNSEENNH.....",
+    ".....HHHHSSSNSSSNHH.....",
+    ".....HHHHSSSNNNSNH......",
+    ".....HHHHHNNSNNHH.......",
+    ".....HHHAHHHHNHHAO......",
+    ".....HHHAAAAAAAALCO.....",
+    ".....HHHDAAAAAALLCCC....",
+    "....OHCCDAAAAAALCCCC....",
+    "....OLCCDDYYAALLCCCC....",
+    "...OCCCDCDYYCLLCCCCCC...",
+    "...OCCCDCCYYLLCCCCCCC...",
+    "...OOCCDCCYYDCCCCCCCC...",
+    "...SSSODCCYYDCCCCCOSSS..",
+    "..OSSSODCCCCDCCCDDOSSS..",
+    "..OSNNODCCCCDCCDCCOSNN..",
+    "...ONNCDCCCDCCCCCCOONN..",
+    "....O.CDCCCDCCCCCCC.O...",
+    ".....OCDDDDDCCCCCCCO....",
+    ".....OCCCCCDCCCCCCCO....",
+    ".....OOOOOOOOOOOOOOO....",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  xu: [
+    "..........HHHHHH........",
+    ".........HHHHHHHH.......",
+    ".......HHQQQQQHHHH......",
+    "......HQQHHHHHHHHH......",
+    "......HHHHHSSSSHHHH.....",
+    ".....HHHHHSSSSSSNHH.....",
+    "......HHSHHSSSHHSNH.....",
+    "......HHMLLMMMMMMNH.....",
+    "......HHMMMMMMMMMNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    "......ODLANNNNNCLCO.....",
+    ".....OLDDDDAAALLLCCC....",
+    "....OLCCDDDAAALLCCCC....",
+    "....OLCCDDDDALLLCCCC....",
+    "...OCCCDCDDDCLYYCCCCC...",
+    "...OCCCDCCDDLLCCCCCCC...",
+    "...OOCCDCCCDDCCCCCCCC...",
+    "...SSSODCCCCDCCCCCOSSS..",
+    "..OSSSODCCCCDCCCDDOSSS..",
+    "..OSNNODCCCCDCCDCCOSNN..",
+    "...ONNCDCCCDCCCCCCOONN..",
+    "....O.CAAAAAAAAAACC.O...",
+    ".....OCDDDDDCCCCCCCO....",
+    ".....OCCCCCDCCCCCCCO....",
+    ".....OOOOOOOOOOOOOOO....",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  stripe: [
+    "..........HHHHHH........",
+    ".........HHHHHHQQQ......",
+    "....HHHHHQQQQQHQQQ......",
+    "....HHHHQHHHHHHHHH......",
+    "....HHHHHHHSSSSHHHH.....",
+    ".....HHHHHSSSSSSNHH.....",
+    "......HHSHHSSSHHSNH.....",
+    "......HHSIESSSIESNH.....",
+    "......HHSEESNSEENNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    "......OCLANNNNNCCCO.....",
+    ".....OLLCCAAAACCCCCC....",
+    "....OLCCCCCAAACCCCCC....",
+    "....OLCAAAAAAAAAAACC....",
+    "...OCCCDCCCCCCCCCCCCC...",
+    "...OCCCDCCCCCCCCCCCCC...",
+    "...OOCCAAAAAAAAAAACCC...",
+    "...SSSODCCCCCCCCCCOSSS..",
+    "..OSSSCDCCCCCCCCCCOSSS..",
+    "..OSNNCAAAAAAAAAAACSNN..",
+    "...ONNCCCCCCCCCCCCCONN..",
+    "....OOOOOOOOOOOOOOOOO...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  puffer: [
+    ".........CCCCCCC........",
+    "........CCCCCCCCC.......",
+    "......CCLLLLLLCCCCC.....",
+    "......CCCCCCCCCCCCC.....",
+    ".....DDDDDDDDDDDDDDD....",
+    ".....DDDDDDDDDDDDDDD....",
+    "......HNSHHSSSHHSNH.....",
+    "......HHSIESSSIESNH.....",
+    "......HHSEESNSEENNH.....",
+    "......HHNSSSNSSSNHH.....",
+    ".......HHSSSNNNSNH......",
+    "........HHNNSNNHH.......",
+    ".......OAHHHHNHHOO......",
+    ".....OCCLANNNNNCCCOO....",
+    "....OCLLCCAAAACCCCCCO...",
+    "..OCCLCCCCCADACCCCCCO...",
+    "..OCCLDDCCCCDCAALLLCO...",
+    ".OCCCCCDDDDCDCLLAACCCO..",
+    ".OCCCCCDCCCCDCCCCCCCCO..",
+    ".OOCCCDDCCCCDCCCLLLCCO..",
+    ".SSSOOODDDDCDCLLCCOSSS..",
+    "OSSSOOCDCCCCDCCCCCOSSSO.",
+    "OSNNOODDDDDDDCCCLLLSNNO.",
+    "..NNOOCCDDDCDCLLCCCONN..",
+    "....OOOOOOOOOOOOOOOOO...",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+  ponytail: [
+    "........................",
+    ".........HHHHHHH........",
+    ".......HHQQQQQHHHH......",
+    "...H..HQQHHHHHHHHH......",
+    "..HHYYHHHHHSSSSHHHH.....",
+    ".HHHYHHHHHSSSSSSNHH.....",
+    ".HHHHHHHHHHSSSHHSNH.....",
+    ".HHHHHHHHIESSSIESNH.....",
+    ".HHHHHHHHEESNSEENNH.....",
+    "..HHHHHHHSSSNSSSNHH.....",
+    "..HHHHHHHSSSNNNSNH......",
+    "..HH.HHHHHNNSNNHH.......",
+    "..H..HHHAHHHHNHHOO......",
+    ".....HHHAAAAAAAATCO.....",
+    ".....HHHCAAAAAATCCCC....",
+    "....OHCCCCAAAATCCCCC....",
+    "....OLCCCCCCACTCCCCC....",
+    "...OCCCDCCCCCTCCCCCCC...",
+    "...OCCCDCCCCTCCCCCCCC...",
+    "...OOCCDCCCTCCCCCCCCC...",
+    "...SSSODCCCTCCCCCCOSSS..",
+    "..OSSTTTTTTCCCCCCCOSSS..",
+    "..OSNTTYYTTDCCCCCCCSNN..",
+    "...ONTTTTTTCCCCCCCCONN..",
+    "....OTTTTTTOOOOOOOOOO...",
+    ".....TTTTTTPOPFPPPO.....",
+    "......OPFPPPOPFPPPO.....",
+    "......OPFPPPOPFPPP......",
+    ".......OFPPO.OFPPO......",
+    ".......OFPPO.OFPPO......",
+    ".......OPPPO.OPPPO......",
+    ".......OPPPO.OPPPO......",
+    "......BBBBBB.BBBBBB.....",
+    "......BLLLBB.BLLLBB.....",
+    ".....OOOOOOOOOOOOOO.....",
+    ".....OOOOOOOOOOOOOO....."
+  ],
+};
+const baseInk = {"O": "#253039", "H": "#443839", "Q": "#80615a", "S": "#dfb994", "N": "#bd8973", "I": "#fff0ce", "E": "#292c36", "C": "#718e79", "D": "#495d58", "L": "#a8b39c", "A": "#ded1ad", "P": "#47575b", "F": "#637075", "B": "#384147", "G": "#586c66", "Y": "#e1ba70", "M": "#30393e", "T": "#785b49"};
+const costumeInk = {
+  "sister": {
+    "C": "#4f7266",
+    "H": "#293a39",
+    "Q": "#5b6b5e",
+    "L": "#659182",
+    "D": "#385249"
+  },
+  "zhou": {
+    "C": "#807461",
+    "H": "#57504c",
+    "Q": "#c0b7a2",
+    "L": "#a3947c",
+    "D": "#5c5345"
+  },
+  "courier": {
+    "C": "#c09559",
+    "H": "#463a34",
+    "Q": "#8f7260",
+    "L": "#f5be71",
+    "D": "#8a6b40"
+  },
+  "student": {
+    "C": "#8e7999",
+    "H": "#493c46",
+    "Q": "#8e6773",
+    "L": "#b59ac3",
+    "D": "#66576e"
+  },
+  "landlord": {
+    "C": "#9e805e",
+    "H": "#575452",
+    "Q": "#a7a496",
+    "L": "#caa378",
+    "D": "#715c43"
+  },
+  "xu": {
+    "C": "#4e5058",
+    "H": "#34333b",
+    "Q": "#67616c",
+    "L": "#636670",
+    "D": "#38393f"
+  },
+  "stripe": {
+    "C": "#9e7058",
+    "H": "#654339",
+    "Q": "#ad7761",
+    "L": "#ca8f70",
+    "D": "#71503f"
+  },
+  "puffer": {
+    "C": "#667e94",
+    "H": "#383e49",
+    "Q": "#647080",
+    "L": "#82a1bd",
+    "D": "#495a6a"
+  },
+  "ponytail": {
+    "C": "#b28a64",
+    "H": "#523a37",
+    "Q": "#8c5b4d",
+    "L": "#e3b080",
+    "D": "#806348"
+  },
+  "guard": {
+    "C": "#61776e",
+    "H": "#534c43",
+    "Q": "#908678",
+    "L": "#7c988c",
+    "D": "#45554f"
+  },
+  "thief": {
+    "C": "#354447",
+    "H": "#333839",
+    "Q": "#5c6361",
+    "L": "#43575a",
+    "D": "#263033"
+  },
+  "fence": {
+    "C": "#404b45",
+    "H": "#383b36",
+    "Q": "#656961",
+    "L": "#516058",
+    "D": "#2e3631"
+  }
+};
+
+const guestSprite = {sister:'sister', guard:'zhou', courier:'courier', student:'student', landlord:'landlord', fence:'xu'};
+const spriteInk = Object.fromEntries(Object.keys(PIXEL_SPRITES).map(id=>[id,{...baseInk,...costumeInk[id]}]));
+const shadowWidths = new Map(Object.values(PIXEL_SPRITES).map(grid=>{
+ const widths=grid.map(row=>row.replace(/^\.+|\.+$/g,'').length);
+ return [grid,Math.max(...widths)];
+}));
+function paintPortrait(host,id){
+ const key=guestSprite[id];
+ if(!key)return;
+ const canvas=document.createElement('canvas');
+ canvas.width=24;canvas.height=23;
+ canvas.style.cssText='width:100%;height:100%;object-fit:contain;image-rendering:pixelated';
+ host.replaceChildren(canvas);
+ const c=canvas.getContext('2d');
+ c.fillStyle='#aeb9a0';c.fillRect(0,0,24,23);
+ PIXEL_SPRITES[key].slice(0,23).forEach((row,y)=>[...row].forEach((ink,x)=>{
+   if(ink!=='.'){c.fillStyle=spriteInk[key][ink];c.fillRect(x,y,1,1);}
+ }));
+}
+      function drawPixelSprite(grid, pal, cx, cy, px = 3, flipX = false, walkPhase = 0) {
+        const rows = grid.length;
+        const cols = grid[0].length;
+        const ox = Math.round(cx - (cols * px) / 2);
+        const bob = Math.abs(Math.sin(walkPhase)) * 2.2;
+        const oy = Math.round(cy - (rows * px) / 2 - bob);
+
+        const shadowWidth = Math.round(shadowWidths.get(grid) * px * 0.8);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(Math.round(cx - shadowWidth / 2), Math.round(cy + rows * px / 2 - 4), shadowWidth, 6);
+
+        for (let r = 0; r < rows; r++) {
+          const rowStr = grid[r];
+          for (let c = 0; c < cols; c++) {
+            const ch = rowStr[flipX ? cols - 1 - c : c];
+            if (ch === '.') continue;
+            const col = pal[ch];
+            if (!col) continue;
+            const leg = r >= 24 && ('PFB'.includes(ch) || (ch === 'O' && r >= 28) || (ch === 'L' && r >= 32));
+            const stride = Math.sin(walkPhase) * (c < cols / 2 ? 1 : -1);
+            const dy = leg && stride > 0.25 ? -2 : 0;
+            ctx.fillStyle = col;
+            ctx.fillRect(Math.round(ox + c * px), Math.round(oy + r * px + dy), Math.ceil(px), Math.ceil(px));
+          }
+        }
+      }
+
+      function drawRpgBox(x, y, w, h, bg = 'rgba(15, 23, 42, 0.94)', border = '#f8fafc') {
+        const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
+        ctx.fillStyle = bg;
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
+      }
+
+      function drawPixelPlant(x, y, isNight) {
+        // RPG Maker potted plant
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x - 10, y + 10, 20, 6);
+        ctx.fillStyle = isNight ? '#451a03' : '#b45309';
+        ctx.fillRect(x - 8, y + 2, 16, 12);
+        ctx.fillStyle = isNight ? '#78350f' : '#d97706';
+        ctx.fillRect(x - 10, y, 20, 4);
+        ctx.fillStyle = isNight ? '#064e3b' : '#16a34a';
+        ctx.fillRect(x - 10, y - 12, 20, 12);
+        ctx.fillStyle = isNight ? '#065f46' : '#4ade80';
+        ctx.fillRect(x - 6, y - 16, 12, 8);
+      }
+
+// All scenery is native canvas. Geometry mirrors the existing collision map.
+function render(){
+ if(!state)return;
+ const night=state.mode==='night'||state.mode==='paused'&&state.prevMode==='night';
+ const p=state.player,t=performance.now()/1000;
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;
+ const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
+ const text=(v,x,y,c='#a9b5a5',size=11)=>{ctx.font=`${size}px "Microsoft YaHei",sans-serif`;ctx.fillStyle=c;ctx.fillText(v,x,y);};
+ const line=(x,y,w,c)=>rect(x,y,w,1,c);
+ const near=(x,y,d=135)=>Math.hypot(p.x-x,p.y-y)<d;
+ const ink=night?'#81948b':'#536455',edge=night?'#263a34':'#647361';
+ rect(0,0,960,540,night?'#101b19':'#727c6c');
+ // Small irregular ceramic tiles with sparse wear, not a checkerboard.
+ const tile=night?['#253630','#283a33','#263831','#2a3b35']:['#b8bea8','#b6bba5','#bfc3ac','#b9bea7'];
+ for(let y=24;y<516;y+=24)for(let x=24;x<936;x+=24){const k=((x*73856093)^(y*19349663))>>>0;rect(x,y,23,23,tile[(k^(k>>>12))&3]);if(k%17===0){rect(x+7,y+12,9,1,night?'#314039':'#a7ae98');rect(x+16,y+13,1,5,night?'#314039':'#a7ae98');}}
+ // Worn walking tracks and entrance mat.
+ rect(38,470,60,35,night?'#36443a':'#7c8b70');for(let x=41;x<96;x+=5)rect(x,473,1,29,night?'#1e2c27':'#62735f');
+ rect(126,410,132,28,night?'#293b32':'#7e8f74');for(let x=130;x<252;x+=7)line(x,414,4,night?'#3b4c3e':'#a9b49a');
+ if(!night){
+  // Warm ceramic in the main aisle, green borders at the ends.
+  for(let row=0;row<2;row++)for(let col=0;col<22;col++){
+   const x=96+24*col,y=216+24*row;
+   rect(x,y,23,23,['#c7b995','#d2c5a3','#cabe9e'][(col+row*2)%3]);
+   if((col+row)%9===0)line(x+8,y+15,6,'#b4a88c');
+  }
+  line(96,216,528,'#819078');line(96,262,528,'#819078');
+  rect(32,467,66,42,'#566f61');rect(36,471,58,34,'#839784');
+  for(let y=475;y<503;y+=5)line(40,y,50,'#697f6d');
+  rect(123,407,137,34,'#816d55');rect(127,411,129,26,'#ae8a63');
+  for(let x=133;x<252;x+=7)rect(x,414,2,20,'#967754');
+  for(const x of [266,458,602]){
+   rect(x,237,11,3,'#998f75');rect(x+8,234,3,9,'#998f75');rect(x+11,236,3,5,'#998f75');
+  }
+  // Folded caution sign and mop beside the stockroom.
+  rect(207,129,3,25,'#806953');rect(200,152,17,4,'#718c83');
+  for(let x=200;x<217;x+=3)rect(x,156,2,6,'#81998e');
+  rect(223,145,12,18,'#b18449');rect(222,148,12,13,'#ddba70');
+  text('!',226,158,'#574b39',10);rect(220,162,18,2,'#887953');
+ }
+ // Back wall and service partitions.
+ for(const ob of OBSTACLES.filter(o=>o.type==='wall')){rect(ob.x+4,ob.y+8,ob.w,ob.h,'#0002');rect(ob.x,ob.y,ob.w,ob.h,night?'#273a32':'#82957c');rect(ob.x,ob.y+ob.h-5,ob.w,5,night?'#172a23':'#4f6b53');if(ob.w>ob.h)line(ob.x,ob.y+3,ob.w,night?'#3b4d40':'#b6c0a1');}
+ // Refrigerator doors, drinks, fluorescent diffusers.
+ for(const x of [252,306,442,496]){rect(x,25,48,31,night?'#39534b':'#738b7b');rect(x+3,28,40,24,night?'#45645a':'#9eb5a2');for(let i=0;i<4;i++){rect(x+7+i*8,36,5,12,['#718c72','#b5aa7a','#8b9d82','#a78767'][i]);rect(x+8+i*8,34,3,2,'#b6be9b');}rect(x+42,35,2,12,'#cfceb1');line(x+3,26,40,night?'#a8baa0':'#d5dcc4');}
+ rect(575,26,99,25,night?'#4a6955':'#3a5945');text('小满便利  /  24',582,43,night?'#bacbb0':'#dddac0',11);
+ // Warehouse cardboard, packing tape, old clipboard.
+ rect(43,43,145,108,night?'#22332b':'#a1aa8b');
+ for(const [x,y,w,h] of [[52,54,44,32],[101,57,33,28],[62,94,39,27],[140,64,35,39]]){rect(x+3,y+3,w,h,'#0002');rect(x,y,w,h,night?'#675f43':'#b49c6d');rect(x+2,y+2,w-4,4,night?'#7b7250':'#c3ae82');rect(x+w/2-3,y,6,h,night?'#8a8464':'#d2c59b');text('↑',x+5,y+h-5,night?'#aba185':'#756344',9);}
+ if(near(120,120))text('库房  /  进货 ¥5',50,142,ink);
+ // Fixed shelves: grey steel, price strips, distinct bottles and packets.
+ for(const ob of OBSTACLES.filter(o=>o.type==='shelf')){
+  const sh=state.shelves[ob.shelfIdx];if(!sh.unlocked){if(!night){for(const [x,y] of [[ob.x,ob.y],[ob.x+ob.w-9,ob.y+ob.h-3]]){rect(x,y,9,3,'#8c987e');}if(near(ob.x+ob.w/2,ob.y+ob.h/2,85))text(`${sh.name} · 添置 ¥${sh.unlockCost}`,ob.x,ob.y-6,ink,10);}continue;}
+  if(!night)rect(ob.x+6,ob.y+9,ob.w,ob.h,'#53624e40');
+  rect(ob.x+4,ob.y+5,ob.w,ob.h,'#0003');rect(ob.x,ob.y,ob.w,ob.h,night?'#3a4840':'#76816e');rect(ob.x+3,ob.y+3,ob.w-6,ob.h-9,night?'#4a594a':'#a4ae94');
+  const horizontal=ob.w>ob.h;
+  if(ob.shelfIdx===3){
+   for(let i=0;i<5;i++){
+    const x=ob.x+6+i*27,y=ob.y+5;
+    rect(x,y,26,28,'#b6b5a1');rect(x+2,y+2,22,24,'#705941');
+    if(i<sh.stock){
+     rect(x+4,y+10,15,2,'#d5bb85');rect(x+8,y+6,7,9,i%2?'#c18e5a':'#e1c88c');
+     const lift=Math.floor((t*6+i*3)%10);
+     rect(x+11+Math.round(Math.sin(t*3+i)),y-lift,2,4,'#e7ead599');
+    }
+   }
+  }else if(ob.shelfIdx===4){
+   for(let i=0;i<5;i++){
+    const x=ob.x+5+(i%2)*17,y=ob.y+7+Math.floor(i/2)*25;
+    line(x,y+21,16,'#676d5f');
+    if(i<sh.stock){rect(x,y,14,20,['#aa725e','#6d8b98','#919660','#a88598','#b39965'][i]);line(x+2,y+3,10,'#efe1bf');rect(x+4,y+7,6,7,'#d4c6a3');}
+   }
+  }else for(let i=0;i<sh.stock;i++){let x=horizontal?ob.x+9+i*25:ob.x+8,y=horizontal?ob.y+6:ob.y+9+i*27;
+   const colors=night?['#6e7451','#49695e','#886d54','#7f8467','#626c5e']:['#b9a269','#6f9682','#b07859','#c2b786','#8b9d80'];const c=colors[(i+ob.shelfIdx)%5];
+   if(ob.shelfIdx===1){rect(x+5,y+3,10,22,c);rect(x+7,y,6,4,'#a0ad95');rect(x+5,y+12,10,6,night?'#9b9a78':'#dad3ad');}
+   else{rect(x+(i%2),y,17,22,c);rect(x+3,y+3,11,2,'#d2c7a380');rect(x+4,y+10,9,7,night?'#8f967b':'#d0ccb0');}
+  }
+  if(horizontal){rect(ob.x,ob.y+ob.h-6,ob.w,5,night?'#64705a':'#d0ceb0');for(let i=0;i<5;i++)rect(ob.x+9+i*25,ob.y+ob.h-5,9,2,'#647259');}else rect(ob.x+ob.w-6,ob.y,4,ob.h,night?'#56654f':'#bfc6a9');
+  if(!night&&near(ob.x+ob.w/2,ob.y+ob.h/2,100))text(`${sh.name}  ${sh.stock}/${sh.max}`,ob.x,ob.y-8,ink,10);
+ }
+ // Checkout: counter laminate, register, folded bags, mug and receipt roll.
+ rect(114,361,150,46,'#0003');rect(110,355,150,46,night?'#3c4b3d':'#6c7c61');rect(111,355,148,8,night?'#879078':'#d3ccb0');rect(120,365,40,24,'#25352f');rect(124,367,28,11,night?'#7a9c7a':'#aac1a0');for(let i=0;i<4;i++)rect(124+i*7,381,4,3,'#7a8a72');rect(199,367,17,21,night?'#7b7e63':'#d0c9a5');rect(220,367,7,10,'#a99273');rect(174,365,13,9,'#d0cdb3');line(176,368,9,'#737c65');
+ // Rear door, latch and small exit light.
+ rect(855,445,72,62,night?'#253f34':'#748874');rect(861,449,60,58,night?'#324e3d':'#98a48a');rect(865,455,36,19,night?'#23392f':'#526e5b');rect(912,480,3,10,'#c7bea0');rect(872,439,35,5,night?'#8ab995':'#a7bda0');text(night?'出口':'后门',872,470,night?'#a5bd9d':'#c7d0b9',10);
+ // Electrical service box with a red switch.
+ rect(370,24,46,20,edge);rect(374,27,34,14,night?'#596756':'#aeb59b');rect(399,30,5,8,state.breakerUsed?'#3d5b46':'#ab7156');text('电',378,38,night?'#bdc4aa':'#4e6050',9);
+ // Consignment cases: dusty green glass and paper tags.
+ for(const tr of state.treasures){rect(tr.x+4,tr.y+5,tr.w,tr.h,'#0004');rect(tr.x,tr.y,tr.w,tr.h,night?'#4d5e50':'#879680');rect(tr.x+4,tr.y+4,tr.w-8,tr.h-8,night?'#263e37':'#648276');rect(tr.x+6,tr.y+5,2,tr.h-10,'#c4d4b52b');const x=tr.x+tr.w/2,y=tr.y+tr.h/2;
+  if(!tr.looted){if(tr.id==='watch'){rect(x-8,y-8,16,16,'#aa9463');rect(x-5,y-5,10,10,'#d8ceb0');rect(x,y-4,1,5,'#455447');rect(x,y,4,1,'#455447');}else if(tr.id==='gem'){rect(x-7,y-4,14,9,'#739d93');rect(x-3,y-7,6,15,'#a5bb9f');}else{rect(x-13,y-11,26,23,'#798879');rect(x-10,y-8,20,17,'#46574e');rect(x+6,y-3,3,8,'#c2b48e');rect(x-6,y-4,7,7,'#ab8e7b');}}
+  rect(tr.x+tr.w-23,tr.y+tr.h-3,20,9,night?'#9b9b7e':'#ded4b4');text(tr.looted?'空':String(tr.value),tr.x+tr.w-21,tr.y+tr.h+4,'#4c5948',8);
+  if(near(x,y,95))text(tr.looted?'已取走':tr.name,tr.x,tr.y-7,ink,10);
+ }
+ // Small lived-in details, placed outside walkways.
+ rect(702,27,43,24,night?'#60664e':'#c1b892');text('交班记事',705,38,night?'#b6baa1':'#5f6d57',8);line(706,43,30,edge);rect(788,28,23,24,night?'#747660':'#d9d2b5');text('07',792,45,night?'#c0c3a8':'#76816c',11);
+ for(const x of [112,834]){rect(x-7,493,14,13,night?'#605448':'#a38364');rect(x-10,481,10,12,night?'#435d43':'#748e5b');rect(x,477,9,18,night?'#4a6748':'#879d63');rect(x-3,487,3,12,'#546846');}
+ const person=(who,x,y,color,angle=0,walk=0)=>{
+  const ink={...spriteInk[who],S:night?'#ac9b80':baseInk.S};
+  if(who==='clerk')ink.C=color;
+  drawPixelSprite(PIXEL_SPRITES[who],ink,x,y,2,Math.cos(angle)<0,walk);
+ };
+ const tutorial=state.mode==='day' && state.day===1 && !hintsDisabled;
+ const label=(message,x,y)=>{
+  ctx.font='bold 12px "Microsoft YaHei",sans-serif';
+  const w=Math.ceil(ctx.measureText(message).width)+12;
+  rect(x-w/2,y-14,w,19,'#30483c');line(x-w/2,y-14,w,'#dfbb78');
+  ctx.fillStyle='#fff0c8';ctx.fillText(message,x-w/2+6,y);
+ };
+ for(const c of state.customers){
+  person(['stripe','puffer','ponytail'][c.shelfIdx%3],c.x,c.y,['#8d8d69','#8b7562','#647e73'][c.shelfIdx%3],c.angle,c.walkPhase);
+ }
+ if(!night&&state.fence)person('fence',state.fence.x,state.fence.y,'#38473e',state.fence.angle,state.fence.walkPhase);
+ storyDraw();
+ const beam=(g,c)=>{ctx.beginPath();ctx.moveTo(g.x,g.y);for(let i=0;i<=30;i++){const hit=castRay(g.x,g.y,g.angle-g.fov/2+g.fov*i/30,g.range);ctx.lineTo(hit.x,hit.y);}ctx.closePath();const grad=ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,g.range);grad.addColorStop(0,c);grad.addColorStop(1,'rgba(210,218,160,0)');ctx.fillStyle=grad;ctx.fill();};
+ if(night){for(const cam of state.cameras){if(state.blackoutTimer<=0&&Number.isFinite(cam.angle))beam(cam,'rgba(147,175,154,.17)');rect(cam.x-8,cam.y-4,15,8,'#899380');rect(cam.x-9,cam.y-1,2,2,state.blackoutTimer?'#4b5f4b':'#bb8064');}for(const g of state.guards){beam(g,'rgba(232,223,169,.52)');person('guard',g.x,g.y,'#647466',g.angle,g.walkPhase);}}
+ if(night && state.lootBag.length){
+  const x=p.x+(Math.cos(p.angle)<0?10:-23),y=p.y+2;
+  rect(x+3,y-4,9,5,'#c6ad80');rect(x,y+1,16,15,'#71583e');rect(x+2,y+4,12,13,'#ab865b');line(x+3,y+6,9,'#ceb485');
+ }
+ person(night&&!disguised()?'thief':'clerk',p.x,p.y,night&&!disguised()?'#3c5045':'#5d7b5d',p.angle,p.walkPhase);
+ if(p.carryingCrate){rect(p.x-10,p.y-28,20,14,'#b09b70');rect(p.x-2,p.y-28,4,14,'#d0c29b');}
+ if(night){const glow=(x,y,r,c)=>{const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);};glow(p.x,p.y,135,'rgba(156,182,158,.10)');if(state.blackoutTimer<=0){glow(165,365,135,'rgba(224,201,140,.13)');glow(310,42,150,'rgba(169,202,171,.12)');}const v=ctx.createRadialGradient(480,270,170,480,270,550);v.addColorStop(0,'#0000');v.addColorStop(1,'#06120dcc');ctx.fillStyle=v;ctx.fillRect(0,0,960,540);}
+ if(night){
+  ctx.save();
+  for(const wave of state.ripples){
+   ctx.globalAlpha=Math.max(0,wave.life);ctx.strokeStyle='#ebd4a1';ctx.lineWidth=2;
+   ctx.beginPath();ctx.arc(wave.x,wave.y,Math.min(wave.r,wave.maxR),0,Math.PI*2);ctx.stroke();
+  }
+  ctx.restore();
+  for(const g of state.guards){
+   if(g.confusedTimer>0 || g.investigate)label(g.confusedTimer>0?'…':'?',g.x,Math.max(17,g.y-42));
+  }
+ }else{
+  const speech=(msg,x,y)=>{
+   ctx.font='12px "Microsoft YaHei",sans-serif';
+   const w=ctx.measureText(msg).width+14,left=Math.max(3,Math.min(957-w,x-w/2)),top=Math.max(3,y-62);
+   rect(left,top,w,18,'#f0e9d4');rect(x-2,top+18,4,3,'#f0e9d4');text(msg,left+7,top+13,'#364238',12);
+  };
+  for(const c of state.customers)if(c.sayTimer>0 && c.sayText && c.state!=='waiting')speech(c.sayText,c.x,c.y);
+  if(state.fence?.bubble)speech(state.fence.bubble,state.fence.x,state.fence.y);
+ }
+ if(disguised())label('伪装中',Math.max(34,Math.min(926,p.x)),Math.max(18,p.y-41));
+ // Interface is separate from scenery: quiet, readable, only when relevant.
+ if(p.pickingTarget){rect(p.x-24,p.y+31,48,4,'#26392e');rect(p.x-24,p.y+31,48*Math.min(1,p.pickProgress/p.pickingTarget.pickTime),4,'#c1bc8d');}
+ if(night&&state.suspicion>0){rect(370,6,220,8,'#1a2c22');rect(370,6,220*state.suspicion/100,8,state.suspicion>70?'#b07a60':'#a3a17a');text('警觉',337,14,'#c4c8ab',9);}
+ if(tutorial){
+  if(!p.carryingCrate)label('按 E 取货 ¥5',115,112);
+  for(const sh of state.shelves){
+   if(sh.unlocked&&sh.stock<sh.max&&(p.carryingCrate||near(sh.x+sh.w/2,sh.y+sh.h/2,135)))
+    label(p.carryingCrate?'按 E 补货':'先到库房取货',sh.x+sh.w/2,sh.y+22);
+  }
+  if(!state.customers.some(c=>c.state==='waiting'))label('收银台 · 在台后按 E',185,346);
+ }
+ const payable=tutorial && checkoutCustomer();
+ for(const c of state.customers.filter(c=>c.state==='waiting')){
+  const ratio=Math.max(0,c.patience/c.maxPatience);
+  rect(c.x-16,c.y-40,32,5,'#253c30');
+  rect(c.x-15,c.y-39,30*ratio,3,ratio<0.35?'#ed966a':'#d7ce89');
+  if(tutorial)label(c===payable?'按 E 收银':'！',c.x,c.y-46);
+ }
+ const prompt=getContextPrompt();if(prompt){ctx.font='12px "Microsoft YaHei"';const w=ctx.measureText(prompt).width+28;rect((960-w)/2,508,w,25,'#192e28ed');text(prompt,(960-w)/2+14,525,'#d2d7bc',12);}
+ for(const f of state.floats){ctx.globalAlpha=Math.min(1,f.life/.4);text(f.text,f.x-24,f.y,'#ded4b0',12);}ctx.globalAlpha=1;
+ if(state.bannerTimer>0){rect(284,57,392,43,'#1e352cee');text(state.bannerTitle,300,74,'#cdd4b7',12);text(state.bannerSub,300,91,'#a2b49d',10);}
+ if(state.mode==='shutter'){const h=540*Math.min(1,state.shutterProgress);rect(0,0,960,h,'#536356');for(let y=10;y<h;y+=12)line(0,y,960,'#374e40');}
+ ctx.restore();
+}
+
+      function getContextPrompt() {
+        if(disguised())return "松开 Shift 或伪装按钮后可互动 · 留意摄像头";
+        const p = state.player;
+        const narrativePrompt=storyPrompt();if(narrativePrompt)return narrativePrompt;
+        if (state.mode === 'day') {
+          if (state.fence && state.fence.state === 'waiting' && dist(p.x, p.y, state.fence.x, state.fence.y) < 46) {
+            return '按 E 与黑衣人销赃变现';
+          }
+          if (checkoutCustomer()) {
+            return '按 E 收银结账';
+          }
+          if (nearRect(p.x, p.y, ZONES.warehouse, 18) && !p.carryingCrate) {
+            return '按 E 进货 (¥5)';
+          }
+          for (const sh of state.shelves) {
+            if (!sh.unlocked && nearRect(p.x, p.y, sh, 28)) {
+              return `按 E 花 ¥${sh.unlockCost} 扩建「${sh.name}」`;
+            }
+            if (p.carryingCrate && sh.unlocked && nearRect(p.x, p.y, sh, 28) && sh.stock < sh.max) {
+              return '按 E 补货';
+            }
+          }
+        } else if (state.mode === 'night') {
+          if (!state.breakerUsed && nearRect(p.x, p.y, ZONES.breaker, 24)) {
+            return '按 E 拉闸断电 (瘫痪监控)';
+          }
+          if (nearRect(p.x, p.y, ZONES.backDoor, 12)) {
+            return '按 E 从后门撤离';
+          }
+          for (const tr of state.treasures) {
+            if (!tr.looted && nearRect(p.x, p.y, tr, 28)) {
+              return `按住 E 撬锁 (${tr.name})`;
+            }
+          }
+        }
+        return '';
+      }
+
+      // ---------- Resize & Main Loop ----------
+      function resizeCanvas() {
+        const rect = canvasWrap.getBoundingClientRect();
+        const availW = Math.max(300, rect.width - 12);
+        const availH = Math.max(200, rect.height - 12);
+        scale = Math.min(availW / WORLD_W, availH / WORLD_H);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = `${Math.floor(WORLD_W * scale)}px`;
+        canvas.style.height = `${Math.floor(WORLD_H * scale)}px`;
+        canvas.width = Math.floor(WORLD_W * scale * dpr);
+        canvas.height = Math.floor(WORLD_H * scale * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (state) render();
+      }
+
+      function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        update(dt, ts);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ---------- Input & UI Wiring ----------
+      function togglePause() {
+        if (storyUIOpen || !state || state.mode === 'epilogue' || state.mode === 'start' || state.mode === 'gameover') return;
+        if (state.mode === 'paused') {
+          state.mode = state.prevMode;
+          pauseOverlay.classList.add('hidden');
+        } else {
+          storyResetInput();
+          state.prevMode = state.mode;
+          state.mode = 'paused';
+          pauseOverlay.classList.remove('hidden');
+        }
+        updateHUD();
+      }
+
+      function startNewGame(kind = "classic") {
+        Sound.unlock();
+        storyClose();state = createInitialState();
+        if(kind==='story')state.story=freshStory();
+        document.getElementById('save-overlay').classList.add('hidden');
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        startDay(1);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        keys[e.code] = true;
+        if (e.code === 'KeyE' && !e.repeat && !disguised()) {
+          interactPressed = true;
+          interactJustPressed = true;
+        }
+        if (e.code === 'Space' && !e.repeat) {
+          throwDecoy();
+        }
+        if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+          if (state?.mode === 'night') holdUniform(e.code);
+          else beginShutterTransition();
+        }
+        if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+          togglePause();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        releaseUniform(e.code);
+        if (e.code === 'KeyE') interactPressed = false;
+      });
+
+      // Touch D-Pad
+      document.querySelectorAll('.dpad-btn').forEach(btn => {
+        const dir = btn.dataset.dir;
+        const setDir = (val) => {
+          touchDir[dir] = val;
+          btn.classList.toggle('active', val);
+        };
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); Sound.unlock(); setDir(true); });
+        btn.addEventListener('pointerup', () => setDir(false));
+        btn.addEventListener('pointerleave', () => setDir(false));
+        btn.addEventListener('pointercancel', () => setDir(false));
+      });
+
+      touchInteract.addEventListener('pointerdown', (e) => {
+        if (disguised()) return;
+        e.preventDefault();
+        Sound.unlock();
+        interactPressed = true;
+        interactJustPressed = true;
+        touchInteract.classList.add('active');
+      });
+      const releaseInteract = () => {
+        interactPressed = false;
+        touchInteract.classList.remove('active');
+      };
+      touchInteract.addEventListener('pointerup', releaseInteract);
+      touchInteract.addEventListener('pointerleave', releaseInteract);
+      touchInteract.addEventListener('pointercancel', releaseInteract);
+
+      touchDecoy.addEventListener('click', () => { Sound.unlock(); throwDecoy(); });
+      btnDecoy.addEventListener('click', () => { Sound.unlock(); throwDecoy(); });
+      for (const button of [btnShift,touchShift]) {
+        button.addEventListener('click', () => {Sound.unlock();beginShutterTransition();});
+        button.addEventListener('pointerdown', e => {
+          if (state?.mode !== 'night' || e.button !== 0) return;
+          e.preventDefault();
+          button.setPointerCapture(e.pointerId);
+          holdUniform(e.pointerId);
+        });
+        for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+          button.addEventListener(event,e=>releaseUniform(e.pointerId));
+        }
+      }
+      btnPause.addEventListener('click', togglePause);
+      btnBgm.addEventListener('click', () => {
+        Sound.unlock();
+        const on = Sound.toggleBgm();
+        btnBgm.textContent = on ? ' BGM' : ' 关';
+      });
+      btnMute.addEventListener('click', () => {
+        const m = Sound.toggleMute();
+        btnMute.textContent = m ? ' 静音' : ' 音效';
+      });
+
+      document.getElementById('btn-start').addEventListener('click', startNewGame);
+      document.getElementById('btn-toggle-help').addEventListener('click', () => {
+        document.getElementById('help-panel').classList.toggle('hidden');
+      });
+      document.getElementById('btn-open-load').addEventListener('click', () => {
+        renderSaveSlots();
+        document.getElementById('save-overlay').classList.remove('hidden');
+      });
+      document.getElementById('btn-open-save').addEventListener('click', () => {
+        renderSaveSlots();
+        document.getElementById('save-overlay').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-save').addEventListener('click', () => {
+        document.getElementById('save-overlay').classList.add('hidden');
+      });
+      document.getElementById('btn-resume').addEventListener('click', togglePause);
+      document.getElementById('btn-restart-pause').addEventListener('click', ()=>startNewGame(hasStory()?'story':'classic'));
+      document.getElementById('btn-restart-end').addEventListener('click', ()=>startNewGame(hasStory()?'story':'classic'));
+
+// 七夜：一条账本主线，六个人物视角。事实与推测在文本中分开。
+const STORY_CAST = {
+  sister: {name:'林遥', role:'姐姐 · 失联的店长', color:'#91bdae', letter:'遥'},
+  guard: {name:'周叔', role:'保安 · 被留下的签名', color:'#94b6da', letter:'周'},
+  courier: {name:'阿川', role:'快递员 · 走错的货单', color:'#ddb275', letter:'川'},
+  student: {name:'小满', role:'学生 · 修理录音机的人', color:'#c4a5d8', letter:'满'},
+  landlord: {name:'陈姨', role:'房东 · 一份被改过的合同', color:'#c8ba86', letter:'陈'},
+  fence: {name:'许墨', role:'黑衣人 · 收货也收秘密', color:'#b3a7b9', letter:'许'}
+};
+const STORY_DAYS = [null,
+ {title:'一张不该存在的小票',who:'sister',
+  opening:['姐姐林遥失联三天。你暂时接过她的夜班。她的手机关机，抽屉里只有七天的经营委托书。','这间店白天是便利店，夜间由联营商「曜石」接管寄售柜。店员钥匙打不开那些柜子。姐姐在委托书背面写着：七天后清场，原始流水会被销毁。','收银机吐出一张旧小票：「别把原件交给收货的人。冷柜左侧，红色封条。」你还不知道她在躲谁。'],
+  objective:'白天到左侧过道与周叔交谈；夜晚调查冷柜旁的红封条。',
+  clue:{id:'receipt',name:'重复扣款小票',x:270,y:90,who:'sister',text:'两笔不同日期的维修费使用同一流水编号。纸背是姐姐的字：「查签收，不要先下结论。」这能证明账目有异常，还不能证明谁改了账。'},
+  guest:'guard',guestTitle:'一只没走的表',
+  guestText:['周叔把一只停摆的旧腕表放在柜台边：「我女儿的。上周寄修，曜石说要扣着抵维修费。」','他指了指夜间巡逻表：「我只能在白天跟你说话。夜里摄像头盯着我，我不能装作没看见。西侧过道没有第一名保安巡逻，但第二天会加摄像头。」'],
+  choices:[{id:'listen',label:'记下他的说法，答应找表的维修凭据',effect:'guard',note:'周叔愿意在清场前确认自己的签收记录。'}, {id:'distance',label:'先不作承诺，只核对账目',note:'你没有答应替周叔作证。他也没有要求你相信他。'}]},
+ {title:'签收的人没有收货',who:'guard',
+  opening:['曜石每天午夜补充寄售柜，所以夜间柜中又有可变卖的商品。你拿走普通寄售货，仍然是在偷东西；调查证据不能替这件事开脱。','周叔的签收单写着一箱冷柜零件，但货架维修日期早于签收三天。今晚应找的不是更贵的货，而是原始签收联。'],
+  objective:'与快递员阿川谈错单；夜晚在仓库门口找到签收联。',
+  clue:{id:'manifest',name:'仓库签收联',x:190,y:170,who:'guard',text:'同一箱货有「冷柜零件」和「寄售礼品」两个品名。周叔只签过箱数，品名栏是后加的。签收袋中还装着腕表维修收据与周叔女儿的旧腕表；这只旧表与夜里出售的星尘怀表不是同一件物品。'},
+  guest:'courier',guestTitle:'一分钟的停靠记录',
+  guestText:['阿川送来补货单，最下面那张却写着旧码头的地址。「那箱货不是送到店里，是送到曜石仓。我被要求在这里补签。」','「我可以把车上的原始路线记录留给你。但别把我的住址和手机号一起贴出去，我还有家人。」'],
+  choices:[{id:'protect',label:'答应隐去私人信息，只核对路线',effect:'courier',note:'阿川同意成为署名证人，公开材料中隐去住址。'}, {id:'rush',label:'只拿现有货单，不让他承担更多风险',note:'阿川留下货单，但不会授权使用原始路线记录。'}]},
+ {title:'录音里的空白',who:'courier',
+  opening:['你收到一条来自姐姐旧邮箱的定时信：「如果你看到重复编号，去找小满。别拿一段没有上下文的声音定罪。」','信是预先写好的，不能证明姐姐此刻安全。她提到的录音机在饮料架侧面的维护盒中。'],
+  objective:'与小满谈录音；夜晚找维护盒里的录音机。',
+  clue:{id:'tape',name:'未剪辑录音带',x:470,y:285,who:'courier',text:'录音中许墨说「把那些旧单一起收走」。完整上下文接着是「不然曜石发现我还留着副本，会把我也算进去」。他确实参与收走旧单，也在私留材料自保；录音本身不证明他无辜。'},
+  guest:'student',guestTitle:'不要替声音补台词',
+  guestText:['小满是常来写作业的学生，也是姐姐请来修录音机的人。「磁带断过，我能接好，不能替它补出没录到的部分。」','她想把完整录音交给社区记者核验。剪成十秒的片段会更轰动，但可能把证人也害了。'],
+  choices:[{id:'verify',label:'请她保留原带，完整转录并标明缺口',effect:'student',note:'小满愿意做转录见证，帮助记者核对时间。'}, {id:'private',label:'先由自己保管，不把她卷进来',note:'录音仍可作为线索，但没有第三方转录见证。'}]},
+ {title:'每天多出的十五元',who:'landlord',
+  opening:['陈姨把租约原件带来了：基础租金每天四十元。你支付的每日递增十五元，是联营合同附加的「欠款催缴阶梯」，不是房子每天涨价。','账目异常不等于整笔欠款都不存在。要核销多扣的钱，需要找出维修费怎样被记进联营账。'],
+  objective:'与陈姨谈合同；夜晚去收银台旁找双份账页。',
+  clue:{id:'ledger',name:'双份维修账页',x:280,y:340,who:'landlord',text:'同一维修费先计入联营成本，又被抄进店员欠款。对应编号与第一晚的小票一致。账页标注了曜石财务章，陈姨的房租收据只有固定四十元。'},
+  guest:'landlord',guestTitle:'签下去之前',
+  guestText:['「我当时只看了租金页。」陈姨没有推卸自己签字的责任。「这七天你付不起的，我先记账，不赶人。七天后到底谁欠谁，要拿证据算。」','她愿意以房东身份提交合同原件，但必须让查账的人也看见她签过字，不能只留下对自己有利的一页。'],
+  choices:[{id:'audit',label:'同意完整查账，也保留她签字的页',effect:'landlord',note:'陈姨授权核对完整合同。她承担失察责任，你保留追查多扣款的依据。'}, {id:'reject',label:'不让她代表你，只收下复印件',note:'你保留租约副本，但没有房东的核账授权。'}]},
+ {title:'收货的人',who:'fence',
+  opening:['姐姐终于通过医院公共电话联系到你。她在外地照顾受伤的前店员，关机是为了避开曜石催收，并非被绑架。她没有提前告诉你，是怕把你也拖进来。','你告诉她：把危险留给一个不知道内情的人，也是一种拖累。她道歉，并答应第七天到街口接你。她仍需要这家店的流水作为前店员的申诉材料。'],
+  objective:'与许墨决定原件去向；夜晚调查东侧展示柜旁的清场指令。',
+  clue:{id:'order',name:'第七夜清场指令',x:760,y:280,who:'fence',text:'曜石要求第七夜封存账册、清空本地流水。许墨的旧工号仍在抄送名单中。指令附有离线导出方法：在第七夜解除保险箱侧面的封条，带走审计存储卡。'},
+  guest:'fence',guestTitle:'副本的价钱',
+  guestText:['许墨承认自己替曜石转卖过抵债品，也替他们收走旧单。「我留副本是给自己留退路，不是行善。」','他提出两种合作：你保留证据、让他实名说明自己的经手记录；或者以后把材料交给他，他负责替你谈一笔离场补偿。他不保证公众会知道真相。'],
+  choices:[{id:'witness',label:'保留材料，要求他实名说明自己的责任',effect:'fence',note:'许墨接受作证条件。你没有承诺替他免除责任。'}, {id:'deal',label:'暂时保留私下和解的选项',flag:'deal',note:'你没有交出原件。第七夜仍可改变主意，但许墨此时不愿实名作证。'}]},
+ {title:'回来的不是救世主',who:'sister',
+  opening:['姐姐发来前店员的就诊凭据。她解释，最初只是想替大家追回扣款，发现账册将销毁后，才把线索拆开放在店里。','你已经知道她藏起材料的原因，也有权不替她完成调查。她说：「店可以不要，人要平安出来。最后怎么选，你决定。」'],
+  objective:'在左侧过道接姐姐的电话；夜晚找她留下的授权信。',
+  clue:{id:'letter',name:'林遥的授权与原始工号',x:470,y:95,who:'sister',text:'姐姐授权使用她保留的店内材料，并承诺亲自说明证据取得过程。原始工号可验证第七夜存储卡里的流水来源；这份信也写明她曾违反联营保密条款，调查可能要求她承担相应责任。'},
+  guest:'sister',guestTitle:'你替谁守这家店',
+  guestText:['电话那头，姐姐问：「如果查下去，店可能封一阵子，咱们也得说明晚上做过什么。你还愿意吗？」','你不需要为亲情交出判断。她需要的是一个真实的回答，而不是一句无条件的保证。'],
+  choices:[{id:'together',label:'一起作证，也如实说明夜间取物的经过',effect:'sister',note:'你们约定一起面对调查，不把责任推给周叔或许墨。'}, {id:'leave',label:'我要先离开，之后是否作证由我决定',flag:'leave',note:'姐姐答应接你离开。她的安全与是否听从她无关。'}]},
+ {title:'天亮之前，留一份给明天',who:'sister',
+  opening:['今晚之后，曜石会停用这间店的联营终端。最后的审计卡在右上保险箱侧面。带出来，前几天的碎片才有机会对上完整流水。','你可以提交材料、选择私下和解，也可以停止冒险。没有收齐的证据不会凭空出现；没答应作证的人，也不会在结尾突然替你站出来。','撤离或被抓都会进入最后的清晨。欠款、证据、你对六个人的承诺，都将在那里留下结果。'],
+  objective:'夜晚调查右上保险箱侧面，带着审计卡从右下后门撤离。',
+  clue:{id:'audit',name:'终端审计存储卡',x:807,y:110,who:'sister',text:'只读审计卡保留了原始交易编号、修改时间和联营终端签名。它可以与小票、双份账页和林遥工号交叉核验。卡内也记录着夜间寄售品短缺，无法只挑对自己有利的部分。'}}
+];
+const STORY_ENDINGS = {
+ truth:{title:'天亮以后，账还要一笔笔算',tag:'结局 01 · 留灯的人',text:['记者完成初步核验后，把完整材料交给调查人员。原始流水与纸质账页相互吻合，曜石的重复扣款进入正式核查。调查尚未结束，没有人当场宣布所有债务作废。','陈姨同意暂停争议欠款催收；基础租金与真实进货费用仍另行结算。姐姐和许墨都要说明各自的行为，夜间失窃记录也一并提交。','几周后，便利店重新亮起灯。没有一夜暴富，也没有被抹掉的责任。你们终于能把价签写在看得见的地方。']},
+ partial:{title:'证据送到了，答案还没到',tag:'结局 02 · 待核的回执',text:['你把现有材料交了出去，并清楚标出缺少原件、授权或见证的地方。接收回执只代表材料已收到，不代表指控已经成立。','没有完整证据链，争议欠款暂时无法核销。姐姐陪你另找住处，陈姨继续保管店内剩下的材料。','调查会慢一些。但至少，这一次没有人为了一个漂亮结局，编造不存在的证人。']},
+ bargain:{title:'结清的是账，不是疑问',tag:'结局 03 · 沉默的收据',text:['你选择许墨的私下和解。只有在补偿确实覆盖争议欠款、并拿到书面结清单之后，你才交付手中的材料。','店被曜石收回。姐姐安全离开，你也不再背着这七天的账。然而其他店员的重复扣款没有因此得到公开解释。','许墨后来不再来这条街。你偶尔会想起，那张写着结清的纸上，没有任何人的道歉。']},
+ leave:{title:'这一次，先把自己带出去',tag:'结局 04 · 末班车',text:['你没有把证据卖给任何人。你封好已有材料，交给姐姐保存，然后坐上离开这条街的末班车。','你们向房东说明暂停经营，留下真实的联系方式。争议欠款和夜间取物责任仍待处理，离开不是让它们消失。','姐姐没有问你为什么不坚持到最后。她把热豆浆递过来，说：「先睡一觉。醒了再商量。」']},
+ clean:{title:'门关了，灯留在别处',tag:'结局 05 · 没有失物的清晨',text:['七夜里，你只取证，没有带走任何寄售商品。你选择把材料提交核查，并如实解释破封进入的经过。','证据完整时，调查人员能够继续追查；材料不足时，他们也明确告诉你还缺什么。没有商品失窃，不等于擅自进入自动获得许可。','你和姐姐选择暂不重开这家店。它留下来的不是一笔快钱，而是一份没有省略自己责任的陈述。']}
+};
+
+// Lives inside the game closure. No network access or external assets.
+let storyUIOpen = false;
+let storyReturnFocus = null;
+let storyWalkthrough = false;
+const storyLayer = document.getElementById('story-layer');
+const storyBody = document.getElementById('story-body');
+const storyActions = document.getElementById('story-actions');
+function freshStory(){return {version:1, evidence:{}, pending:null, trust:{}, flags:{}, opened:{}, guests:{}, outcomes:[], debt:0, stolen:0, sales:0, scene:null, ending:null, completed:false};}
+function hasStory(){return !!(state && state.story);}
+function activeStory(){return hasStory() && !state.story.completed;}
+function storyResetInput(){disguiseHolds.clear();for(const k in keys) keys[k]=false;for(const k in touchDir)touchDir[k]=false;interactPressed=false;interactJustPressed=false;document.querySelectorAll('.active').forEach(e=>e.classList.remove('active'));}
+function storyNode(tag,text,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;}
+function storyShow(eyebrow,title,paragraphs,choices,who){
+  storyReturnFocus=document.activeElement;storyUIOpen=true;storyResetInput();
+  storyLayer.classList.remove('hidden');storyLayer.setAttribute('aria-hidden','false');
+  document.getElementById('story-eyebrow').textContent=eyebrow;
+  document.getElementById('story-title').textContent=title;
+  const portrait=document.getElementById('story-portrait');const person=STORY_CAST[who];
+  portrait.textContent=person?person.letter:'夜';portrait.style.setProperty('--portrait',person?person.color:'#deb985');
+  paintPortrait(portrait,who);
+  document.getElementById('story-speaker').textContent=person?person.role:'七夜档案 · 阅读时游戏暂停';
+  storyBody.replaceChildren();storyActions.replaceChildren();
+  for(const p of paragraphs)storyBody.append(storyNode('p',p));
+  for(const choice of choices){const b=storyNode('button',choice.label,'story-choice');b.disabled=!!choice.disabled;b.addEventListener('click',()=>{if(!b.disabled)choice.run();});storyActions.append(b);}
+  document.querySelector('#story-card').scrollTop=0;
+  requestAnimationFrame(()=>storyActions.querySelector('button:not(:disabled)')?.focus({preventScroll:true}));
+}
+function storyClose(){storyUIOpen=false;storyLayer.classList.add('hidden');storyLayer.setAttribute('aria-hidden','true');storyResetInput();lastTime=performance.now();if(storyReturnFocus?.isConnected)storyReturnFocus.focus();if(state)updateHUD();}
+function storyPersist(){if(state && state.mode!=='start')saveToSlot(0,true);}
+function storyLog(text){state.story.outcomes.push({day:state.day,text});}
+function storyDayStart(){
+  if(!activeStory())return;
+  state.story.pending=null;state.story.clueProgress=0;
+  state.player.x=190;state.player.y=270;
+  state.story.scene='opening';storyPersist();storyResumeScene();
+}
+function storyResumeScene(){
+  if(!hasStory())return;
+  if(state.story.ending){storyEnding(state.story.ending,false);return;}
+  if(state.story.scene==='finale'){storyFinale();return;}
+  if(state.story.scene==='guest'){storyGuest();return;}
+  if(state.story.scene==='found'){storyFound();return;}
+  if(state.story.scene==='relic'){storyRelic();return;}
+  if(state.story.scene==='opening')storyOpening();
+}
+function storyOpening(){
+  const d=STORY_DAYS[state.day];if(!d)return;
+  const dutyNote = state.day >= 5 ? [
+    '交班提醒　白天的事办完就按 Shift（或点「打烊」）。越早收店，今晚能用来等巡逻空档的时间越长。',
+    state.day === 7
+      ? '审计卡在右上保险箱侧面。先看清两名保安的走向，准备穿过监控区时再到北墙电箱按 E。摄像头会停 6 秒，保安会更早恢复巡逻。'
+      : '北墙电箱每晚只能用一次。等保安走开、准备穿过监控区时再按 E，摄像头会停 6 秒。'
+  ] : [];
+  const prior=state.day>1?STORY_DAYS[state.day-1].clue:null;
+  const status=prior?(state.story.evidence[prior.id]?`昨夜带回「${prior.name}」，已归档。`:`昨夜未带回「${prior.name}」。档案保留缺口；结局不会把它算作已经取得。`):'经营与调查同时进行；对话和档案阅读不消耗倒计时。';
+  storyShow(`第 ${state.day} / 7 天 · 开门之前`,d.title,[...(state.day===1 ? [`开门账单　起始 ¥60 − 首日房租 ¥${nextRentFor(1)} ＝ 余额 ¥${60-nextRentFor(1)}`] : []),status,...d.opening,`今日任务：${d.objective}`,...dutyNote,`当前待结欠款 ¥${state.story.debt}。剧情模式七天内不会因缺钱中断；没有自动清偿。`],[{label:'收好线索，开门营业',run(){state.story.opened[state.day]=true;state.story.scene=null;storyClose();if(!storyRelic())storyPersist();}}],d.who);
+}
+function storyRelic(){
+  const s=state.story;const relics={
+    3:{evidence:'manifest',flag:'watchChoice',title:'一只旧表，能换多少钱',who:'guard',text:'签收袋里除了原联，还有周叔女儿的旧腕表。它与寄售柜每天补充的星尘怀表无关。归还能兑现承诺；卖掉可以暂时填补店里的现金缺口。签收原联无论如何都由你保存。',choices:[['return','归还腕表和维修收据，不收钱','周叔领回了女儿的旧腕表。你保留签收原联，他愿意确认签名。',0],['sell','把旧腕表卖给许墨，得到 ¥45','许墨收走了旧腕表。周叔知道后撤回了协作承诺。',45]]},
+    4:{evidence:'tape',flag:'tapeChoice',title:'原带只有这一份',who:'student',text:'许墨愿意付 ¥70 买走原带，说是替你保管。你已经听过内容，但还没有做可核验的转录。卖掉后，记忆不能代替录音原件；完整证据链也会缺少这一环。',choices:[['keep','留下原带，交小满核验','原带留在档案袋中，可供第三方核验。',0],['sell','出售原带，得到 ¥70','录音原带已出售；你保留经历记录，但它不再计入持有物证。',70]]},
+    7:{evidence:'letter',flag:'letterChoice',title:'授权信的最后一页',who:'sister',text:'姐姐的授权信最后一页写了你们破封取证的经过。她允许你退回整份授权、只提交自己取得的材料；但不能撕掉这一页后仍冒用她的签名。',choices:[['keep','保留整份授权，也保留责任说明','你保留完整授权，接受在调查中说明自己的行为。',0],['return','退回整份授权，不让姐姐替你署名','授权原件退回姐姐；她仍会接你离开，但完整证据链缺少她的授权。',0]]}
+  };const r=relics[state.day];if(!r||s.flags[r.flag]||!s.evidence[r.evidence])return false;
+  s.scene='relic';storyShow('关键物品 · 一次选择',r.title,[r.text],r.choices.map(([id,label,note,cash])=>({label,run(){
+    s.flags[r.flag]=id;state.cash+=cash;state.totalEarned+=cash;
+    if(r.flag==='watchChoice'){if(id==='return')s.trust.guard=true;else{delete s.trust.guard;s.stolen++;}}
+    if(r.flag==='tapeChoice'&&id==='sell'){delete s.evidence.tape;delete s.trust.student;}
+    if(r.flag==='letterChoice'&&id==='return'){delete s.evidence.letter;delete s.trust.sister;}
+    storyLog(note);s.scene=null;storyClose();updateHUD();storyPersist();
+  }})),r.who);storyPersist();return true;
+}
+function storyGuest(){
+  const d=STORY_DAYS[state.day];if(!d?.guest||state.story.guests[state.day])return;
+  state.story.scene='guest';storyPersist();
+  storyShow(`第 ${state.day} 天 · ${STORY_CAST[d.guest].name}`,d.guestTitle,d.guestText,d.choices.map(c=>({label:c.label,run(){
+    state.story.guests[state.day]=c.id;if(c.effect)state.story.trust[c.effect]=true;if(c.flag)state.story.flags[c.flag]=true;
+    if(d.guest==='fence' && !state.fence)state.fence=arrivingFence();
+    storyLog(c.note);state.story.scene=null;
+    storyShow('已经记下 · 选择不可撤回',STORY_CAST[d.guest].name+'的回答',[c.note,'你可以在「档案」里回看这次承诺。'],[{label:'回到店里',run(){storyClose();storyPersist();}}],d.guest);
+    storyPersist();
+  }})),d.guest);
+}
+function storyNightTick(dt){
+  if(!activeStory())return false;
+  const s=state.story,d=STORY_DAYS[state.day],p=state.player;
+  if(!d||s.pending||s.evidence[d.clue.id])return false;
+  if(dist(p.x,p.y,d.clue.x,d.clue.y)<34 && interactPressed){
+    p.pickingTarget=null;p.pickProgress=0;s.clueProgress=(s.clueProgress||0)+dt;
+    if(s.clueProgress>=1.4){s.pending=d.clue.id;s.clueProgress=0;s.scene='found';storyFound();storyPersist();}
+    return true;
+  }
+  s.clueProgress=0;return false;
+}
+function storyFound(){
+  const c=STORY_DAYS[state.day].clue;
+  storyShow('物证 · 尚未安全带出',c.name,[c.text,'这份原件现在随身携带。请从右下后门撤离；被抓或时间耗尽会丢失本夜物证。档案只在成功撤离后计入证据链。'],[{label:'收好原件，寻找后门',run(){state.story.scene=null;storyClose();storyPersist();}}],c.who);
+}
+function storyNightEnd(escaped){
+  if(!activeStory())return false;
+  const s=state.story;
+  if(escaped && s.pending){s.evidence[s.pending]=true;storyLog('安全带回：'+STORY_DAYS[state.day].clue.name);}
+  else storyLog(escaped?'本夜安全离开，未取得新物证。':'本夜被发现，随身物证与寄售品被没收。');
+  s.pending=null;s.clueProgress=0;
+  if(state.day===7){state.mode='epilogue';s.scene='finale';storyPersist();storyFinale();return true;}
+  return false;
+}
+function storyChain(){const s=state.story;return ['receipt','manifest','tape','ledger','order','letter','audit'].every(k=>s.evidence[k]) && ['student','landlord','sister'].every(k=>s.trust[k]);}
+function storyMissing(){const s=state.story;const items=[];for(const id of ['receipt','manifest','tape','ledger','order','letter','audit'])if(!s.evidence[id])items.push(STORY_DAYS.slice(1).find(d=>d.clue.id===id).clue.name);for(const id of ['student','landlord','sister'])if(!s.trust[id])items.push(STORY_CAST[id].name+'的协作承诺');return items;}
+function storyFinale(){
+  state.story.scene='finale';state.mode='epilogue';storyResetInput();Sound.setBgmMode('day');
+  const s=state.story,n=Object.keys(s.evidence).length,complete=storyChain();
+  storyShow('第八天 · 尚未开门', '最后一张收据',[
+    `你带出了 ${n} / 7 份物证，获得 ${Object.keys(s.trust).length} / 6 位人物的协作承诺。现有现金 ¥${state.cash}，七夜待结欠款 ¥${s.debt}。`,
+    complete?'关键证据与见证已齐备。提交后仍需核查，不会立即宣告任何人无罪。':'关键链条仍缺：'+storyMissing().join('、')+'。仍可提交现有材料，但只能得到待核回执。',
+    `七夜累计带走寄售商品 ${s.stolen} 件。记录不会因选择了好结局而抹去。`,
+    '这不是一道标准答案题。你可以承担调查，也可以先停止冒险。选择后会保存结局；可在档案中回看六个人各自的后续。'
+  ],[
+    {label:complete?'提交完整材料，接受核查':'提交现有材料，注明缺口',run(){storyEnding(complete?'truth':'partial');}},
+    {label:s.evidence.order?'与许墨签书面和解，结清后交付材料':'私下和解（缺少清场指令，无法谈判）',disabled:!s.evidence.order,run(){storyEnding('bargain');}},
+    {label:'封存材料交姐姐，先离开这条街',run(){storyEnding('leave');}},
+    {label:s.stolen===0?'如实提交并停业：七夜未取寄售货':'无失物结局（本轮已取寄售货）',disabled:s.stolen!==0,run(){storyEnding('clean');}}
+  ],'sister');storyPersist();
+}
+function storyRouteAfter(id){
+  const s=state.story,yes=!!s.trust[id],deal=s.ending==='bargain',leave=s.ending==='leave';
+  const rows={
+    sister:yes?'林遥履行了到街口接你的约定，也愿意与你共同说明取证经过。':'林遥如约接你离开。你没有承诺共同作证，她尊重这个界限。',
+    guard:s.flags.watchChoice==='return'?'周叔领回了女儿的旧腕表，并确认了签收原联。':s.flags.watchChoice==='sell'?'你卖掉了周叔女儿的腕表。他撤回协作，等待追索失物。':yes?'周叔愿意核对签名，但旧腕表仍未归还。':'周叔继续值夜班。你们没有建立作证约定，不能替他许诺。',
+    courier:yes?'阿川授权核对原始路线，你遵守承诺，隐去了他的住址。':'阿川只留下当时的货单。没有授权的路线记录没有进入提交材料。',
+    student:yes?(s.evidence.tape?'小满完成原带转录，并在空白处明确标注「无声」。':'没有拿到原带，小满没有凭转述制作所谓的录音证据。'):'小满没有参与转录，也没有在结尾被写成你从未争取到的证人。',
+    landlord:yes?'陈姨保管完整租约，接受核对自己签过字的那一页。':'陈姨仍提供七天缓缴，但你没有授权她代表你核账。',
+    fence:yes?'许墨答应实名说明经手记录。那份说明也包含他自己的责任。':'许墨没有承诺实名作证；他保留了自保的立场。'
+  };
+  return rows[id]+(deal?' 私下和解没有替其他人追回应得款项。':leave?' 这条线暂时停在离开的那一夜。':'');
+}
+function storyEnding(id,persist=true){
+  const s=state.story;s.ending=id;s.completed=true;s.scene=null;state.mode='epilogue';
+  const e=STORY_ENDINGS[id];
+  const settlement=id==='bargain'?'书面和解约定补偿直接抵扣全部争议欠款；不产生可用于刷钱的现金奖励。其余责任按书面约定另行处理。':`账目保留：现金 ¥${state.cash} / 待结欠款 ¥${s.debt}。未把尚待核查的金额自动归零。`;
+  const endingText=e.text.map((p,i)=>id==='clean'&&i===1?(storyChain()?'七份物证及关键见证齐备，材料进入正式核查。没有商品失窃，不等于擅自进入自动获得许可。':'你明确列出缺失的证据或见证，收到待核回执。没有商品失窃，不等于擅自进入自动获得许可。'):p);
+  storyShow(e.tag,e.title,[...endingText,settlement,...Object.keys(STORY_CAST).map(k=>STORY_CAST[k].name+'：'+storyRouteAfter(k))],[
+    {label:'查看本轮档案',run(){storyJournal(true);}},
+    {label:'重新开始七夜（覆盖自动档，保留手动档）',run(){storyClose();startNewGame('story');}},
+    {label:'回到标题页',run(){storyClose();state=createInitialState();startOverlay.classList.remove('hidden');updateHUD();Sound.setBgmMode('none');}}
+  ],'sister');if(persist){storyPersist();try{const archive=JSON.parse(localStorage.getItem('night_shift_endings_v2')||'{}');archive[id]={date:new Date().toLocaleDateString('zh-CN'),evidence:Object.keys(s.evidence).length,debt:s.debt};localStorage.setItem('night_shift_endings_v2',JSON.stringify(archive));}catch(e){}}
+}
+function storyJournal(fromEnd=false){
+  if(!hasStory())return;
+  const s=state.story;const text=[s.completed?'本轮已结束。以下只记录实际取得的证据和承诺。':STORY_DAYS[state.day].objective,
+    `物证 ${Object.keys(s.evidence).length}/7 · 协作 ${Object.keys(s.trust).length}/6 · 待结欠款 ¥${s.debt}`];
+  for(let i=1;i<=7;i++){const d=STORY_DAYS[i];text.push((s.evidence[d.clue.id]?'■ 已归档 ':s.pending===d.clue.id?'△ 随身未带出 ':i<=state.day?'□ 未取得 ':'◇ 尚未到达 ')+`第${i}夜 · `+(i<=state.day?d.clue.name:'未知线索')+(s.evidence[d.clue.id]?'\n'+d.clue.text:''));}
+  for(const [id,p] of Object.entries(STORY_CAST))text.push(p.name+' / '+p.role+'\n'+(s.completed?storyRouteAfter(id):(s.trust[id]?'已获得协作承诺；最终仍取决于物证。':'尚未获得协作承诺。')));
+  text.push('—— 已发生的选择 ——');for(const log of s.outcomes)text.push(`第${log.day}天 · ${log.text}`);
+  storyShow('随身档案 · J / 点击档案', '留下来的东西',text,[{label:fromEnd?'回到结局':'合上档案',run(){if(fromEnd)storyEnding(s.ending,false);else storyClose();}}]);
+}
+function storyDraw(){
+  if(!activeStory())return;
+  const d=STORY_DAYS[state.day];if(!d)return;
+  if(state.mode==='day' && d.guest && !state.story.guests[state.day]){
+    const person=STORY_CAST[d.guest];
+    if(d.guest==='sister'){ctx.fillStyle='#567a6d';ctx.fillRect(176,198,28,36);ctx.fillStyle='#c4d8bc';ctx.fillRect(181,203,18,10);ctx.fillStyle='#152b2c';for(let i=0;i<9;i++)ctx.fillRect(182+i%3*5,218+Math.floor(i/3)*4,3,2);}
+    else {const key=guestSprite[d.guest];drawPixelSprite(PIXEL_SPRITES[key],spriteInk[key],190,218,2,false,0);}
+    drawRpgBox(132,166,116,23,'#182135',person.color);ctx.font='bold 11px sans-serif';ctx.fillStyle=person.color;ctx.fillText((d.guest==='sister'?'公用电话':person.name)+' · E 交谈',141,182);
+  }
+  if(state.mode==='night'&&!state.story.pending&&!state.story.evidence[d.clue.id]){
+    const c=d.clue;ctx.fillStyle='#1b343d';ctx.fillRect(c.x-12,c.y-11,24,22);ctx.strokeStyle='#91d5c0';ctx.lineWidth=2;ctx.strokeRect(c.x-12,c.y-11,24,22);
+    ctx.fillStyle='#d2e8d1';ctx.fillRect(c.x-6,c.y-6,10,12);ctx.fillStyle='#426c65';ctx.fillRect(c.x-4,c.y-3,6,2);ctx.fillRect(c.x-4,c.y+1,6,2);
+    ctx.font='bold 11px sans-serif';ctx.fillStyle='#b5e5ce';ctx.fillText('物证',c.x-12,c.y-19);
+    if(state.story.clueProgress){ctx.fillStyle='#a8dfc4';ctx.fillRect(c.x-18,c.y+17,36*Math.min(1,state.story.clueProgress/1.4),4);}
+  }
+}
+function storyPrompt(){
+  if(!activeStory())return '';
+  const d=STORY_DAYS[state.day];if(!d)return '';
+  if(state.mode==='day'&&d.guest&&!state.story.guests[state.day]&&dist(state.player.x,state.player.y,190,218)<48)return '按 E 交谈 · 阅读时暂停';
+  if(state.mode==='night'&&!state.story.pending&&!state.story.evidence[d.clue.id]&&dist(state.player.x,state.player.y,d.clue.x,d.clue.y)<34)return '按住 E 取证 1.4 秒 · 需安全撤离';
+  return '';
+}
+function storyHUD(){
+  const bar=document.getElementById('story-strip');bar.classList.toggle('hidden',!hasStory());
+  if(!hasStory())return;
+  document.getElementById('story-chapter').textContent=state.story.completed?'七夜 · 已结束':`第 ${state.day}/7 天 · ${STORY_DAYS[state.day]?.title||''}`;
+  const d=STORY_DAYS[state.day];
+  document.getElementById('story-task').textContent=state.story.pending?'已取证 → 右下后门撤离':state.mode==='night'?'寻找绿色「物证」标记 → 按住 E':state.day>=5 && (state.day===7 || state.story.guests[state.day])?'提前按 Shift 打烊，可延长夜晚':state.story.guests[state.day]?'已交谈 → 理货收银 → Shift 入夜':'左侧过道交谈 → 理货收银 → Shift 入夜';
+  document.getElementById('story-balance').textContent=`待结 ¥${state.story.debt}`;
+}
+document.getElementById('btn-journal').addEventListener('click',()=>{if(!storyUIOpen)storyJournal();});
+document.getElementById('btn-story-start').addEventListener('click',()=>startNewGame('story'));
+const galleryButton=storyNode('button','结局收藏 · 已抵达的清晨','story-choice');galleryButton.style.cssText='width:100%;margin-top:8px;text-align:center';document.getElementById('btn-story-start').before(galleryButton);
+galleryButton.addEventListener('click',()=>{let archive={};try{archive=JSON.parse(localStorage.getItem('night_shift_endings_v2')||'{}');}catch(e){}const rows=Object.entries(STORY_ENDINGS).map(([id,e],i)=>archive[id]?e.tag+'\n'+e.title+'\n首次/最近抵达：'+archive[id].date+' · 物证 '+archive[id].evidence+'/7':'结局 0'+(i+1)+' · 尚未抵达');storyShow('收藏 · 跨周目保留','不同的清晨',rows,[{label:'回到标题页',run:storyClose}]);});
+document.addEventListener('keydown',e=>{
+  if(storyUIOpen){
+    if(e.code==='Tab'){const bs=[...storyLayer.querySelectorAll('button:not(:disabled)')];if(!bs.length)return;e.preventDefault();const i=bs.indexOf(document.activeElement);bs[(i+(e.shiftKey?-1:1)+bs.length)%bs.length].focus();}
+    if(['Space','ArrowUp','ArrowDown','KeyE','ShiftLeft','ShiftRight','Escape','KeyP','KeyJ'].includes(e.code))e.stopImmediatePropagation();
+    return;
+  }
+  if(e.code==='KeyJ'&&hasStory()){e.preventDefault();e.stopImmediatePropagation();storyJournal();}
+},true);
+window.addEventListener('blur',()=>{storyResetInput();if(state && ['day','night'].includes(state.mode)&&!storyUIOpen)togglePause();});
+window.addEventListener('beforeunload',()=>{if(state&&state.mode!=='start'&&state.mode!=='gameover')storyPersist();});
+setInterval(()=>{if(state && ['day','night'].includes(state.mode)&&!storyUIOpen)storyPersist();},10000);
+
+let hintsDisabled=false;
+try {hintsDisabled=localStorage.getItem('night_shift_hide_hints')==='1';} catch {}
+const hintButton=document.getElementById('btn-hints');
+function syncHintButton(){
+ hintButton.textContent='首日引导：'+(hintsDisabled?'关闭':'开启');
+ hintButton.setAttribute('aria-pressed',String(!hintsDisabled));
+}
+hintButton.onclick=()=>{
+ hintsDisabled=!hintsDisabled;
+ try {localStorage.setItem('night_shift_hide_hints',hintsDisabled?'1':'0');} catch {}
+ syncHintButton();
+};
+syncHintButton();
+function decorateUI(){
+ document.querySelectorAll('.dpad-btn').forEach(b=>{b.textContent={up:'W',left:'A',down:'S',right:'D'}[b.dataset.dir];b.setAttribute('aria-label',{up:'向上',left:'向左',down:'向下',right:'向右'}[b.dataset.dir]);});
+ const banner=document.querySelector('#start-overlay .split-banner');banner.replaceChildren();banner.className='storefront';const cv=document.createElement('canvas');cv.width=320;cv.height=360;banner.append(cv);const c=cv.getContext('2d');c.imageSmoothingEnabled=false;
+ const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};r(0,0,320,360,'#243b32');r(0,265,320,95,'#1c2d28');
+ for(let y=30;y<265;y+=19)for(let x=(y%2)*12;x<320;x+=38){r(x,y,36,17,'#30483b');r(x,y+16,36,1,'#20372e');}
+ r(24,90,272,200,'#526c53');r(19,88,282,7,'#91a482');r(29,100,262,43,'#b5be9a');c.fillStyle='#344e3b';c.font='22px SimSun';c.fillText('夜 班 便 利 店',55,128);r(35,153,157,119,'#c1c8a0');r(43,161,141,100,'#758d6d');
+ for(let y=175;y<250;y+=28){r(45,y+18,137,4,'#afba8d');for(let x=49;x<180;x+=15)r(x,y,8,17,['#b4a269','#809673','#a98c64'][x%3]);}
+ r(109,155,5,116,'#4e6953');r(203,151,78,139,'#364e3f');r(210,159,64,88,'#718a6e');r(240,161,3,126,'#a2b293');r(263,255,4,13,'#c4b992');r(36,272,156,18,'#879a78');r(15,291,290,6,'#75866a');r(9,298,302,5,'#465e49');
+ r(54,42,1,40,'#a7b18d');r(49,77,12,5,'#bcc59c');r(257,43,1,39,'#a7b18d');r(252,77,12,5,'#bcc59c');
+ for(let i=0;i<27;i++){let x=(i*79)%320,y=(i*47)%350;r(x,y,1,7,'#acbea11f');}
+ c.fillStyle='#98ab90';c.font='10px monospace';c.fillText('OPEN  23:00 — 06:00',32,327);c.fillStyle='#6e8974';c.fillText('SOMEONE IS STILL HERE.',32,344);
+ document.querySelector('#start-overlay .modal-title').textContent='夜班便利店';
+ document.querySelector('#start-overlay .modal-sub').textContent='七夜 · 留灯的人';
+}
+decorateUI();
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => {
+        state = createInitialState();
+        resizeCanvas();
+        updateHUD();
+        document.getElementById("preview-help").remove();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
